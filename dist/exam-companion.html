@@ -3673,25 +3673,27 @@ function runAssistant() {
   let h = '';
 
   // ---- is this (almost) a past-exam question we already hold the answer to? ----
+  // Compare against the stored question TOGETHER WITH its options, since that is what gets pasted.
   const qNorm = t => t.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const asked = qNorm(text);
-  const askedSet = new Set(asked.split(' ').filter(w => w.length > 3));
+  const wordSet = t => new Set(qNorm(t).split(' ').filter(w => w.length > 3));
+  const askedSet = wordSet(text);
   let verbatim = null;
   if (askedSet.size >= 5) {
-    for (const e of INDEX) {
-      if (!e.qa || e.qa.src !== 'past exam') continue;
-      const cand = new Set(qNorm(e.qa.q).split(' ').filter(w => w.length > 3));
-      if (!cand.size) continue;
+    EXAMS.forEach(ex => ex.qs.forEach(q => {
+      const cand = wordSet(q.q + ' ' + q.o.join(' '));
+      if (!cand.size) return;
       const inter = [...cand].filter(w => askedSet.has(w)).length;
       const j = inter / new Set([...cand, ...askedSet]).size;
-      if (j > 0.72 && (!verbatim || j > verbatim.j)) verbatim = { e, j };
-    }
+      if (j > 0.72 && (!verbatim || j > verbatim.j)) verbatim = { j, paper: ex.id, q };
+    }));
   }
   if (verbatim) {
-    h += `<div class="card verdict"><div class="lbl">This is (almost) a question from a past paper</div>
-      <div style="color:var(--fg2);font-size:14px;margin:2px 0 6px">${Math.round(verbatim.j * 100)}% of the wording matches — <b>${esc(verbatim.e.qa.q.slice(0, 120))}</b></div>
-      <div class="expl"><b>${esc(verbatim.e.qa.a)}</b></div>
-      <div class="note warn" style="margin-top:8px">This is the answer recorded on that paper. If your numbers differ from the original, trust the calculation below instead — and two recorded answers in these papers disagree with the course's own arithmetic (see Exam tips).</div></div>`;
+    const q = verbatim.q;
+    h += `<div class="card verdict"><div class="lbl">This is a question from ${esc(verbatim.paper)}</div>
+      <div style="color:var(--fg2);font-size:14px;margin:2px 0 6px">${Math.round(verbatim.j * 100)}% of the wording matches — <b>${esc(q.q.slice(0, 120))}</b></div>
+      <div style="font-size:16px;margin:4px 0">Marked answer: <b>${esc(q.o[q.ans])}</b></div>
+      ${q.ex ? `<div class="expl" style="margin-top:6px">${esc(q.ex)}</div>` : ''}
+      <div class="note warn" style="margin-top:8px">This is the answer recorded on that paper. If your version has different numbers, trust the calculation below instead — and two recorded answers in these papers disagree with the course's own arithmetic (see Exam tips).</div></div>`;
   }
 
   // ---- support each option with the Q&A corpus (for questions with no calculation) ----
@@ -3720,8 +3722,27 @@ function runAssistant() {
       if (uni) { sim += inter / uni; pairs++; }
     }
     const tooAlike = pairs && (sim / pairs) > 0.45;
-    const clear = !tooAlike && scored[0].score > 0.35 && scored[0].score >= scored[1].score * 1.45;
-    support = { scored, top: clear ? scored[0] : null, evidence: qaHits2[0], tooAlike };
+    // "Which is INCORRECT / NOT true / EXCEPT": the option the material BACKS UP is the one to avoid,
+    // and word overlap cannot tell a claim from its opposite, so no verdict is offered at all.
+    const negated = /\b(incorrect|not true|is not|are not|does not|do not|cannot|never|except|false|wrong|least likely)\b/i.test(questionBody(text));
+    const clear = !tooAlike && !negated && scored[0].score > 0.35 && scored[0].score >= scored[1].score * 1.45;
+    // each option gets its own best match from the whole bank, not just from the three notes
+    // retrieved for the question as a whole — otherwise a real course point reads as "not found"
+    const qaOnly = INDEX.filter(e => e.qa);
+    scored.forEach(r => {
+      const hs = runSearch(qaOnly, keyTerms(r.text, 10).join(' ')).hits;
+      r.own = hs[0] || null;
+      r.ownScore = hs[0] ? hs[0].score : 0;
+    });
+    support = { scored, top: clear ? scored[0] : null, evidence: qaHits2[0], tooAlike, negated };
+  }
+
+  if (support && support.negated && !verbatim && !(om && om.top) && !support.tooAlike) {
+    h += `<div class="card verdict"><div class="lbl">No verdict on this one — and here is why</div>
+      <div style="font-size:15px;margin:4px 0">This asks which option is <b>wrong</b>. Matching words against your notes finds the options the
+      material <i>talks about</i>, which for this question is the opposite of what you want — and overlap cannot tell
+      "D ∝ 1/R" from "D ∝ R²", because both are written with the same words.</div>
+      <div class="note warn" style="margin-top:6px">Read each option against its own matched note below and decide yourself. Three of them will be true.</div></div>`;
   }
 
   if (support && support.top && !(om && om.top)) {
@@ -3794,10 +3815,20 @@ function runAssistant() {
   }
 
   if (support) {
-    if (support.tooAlike) h += `<h2>How your options line up with the material</h2><div class="card"><div class="note">Your options are variations of the same sentence, so word-overlap scoring would tell you nothing. Use the calculation and the matched questions instead.</div></div>`;
-    else h += `<h2>How your options line up with the material</h2><div class="card"><table><tbody>${support.scored.map(r =>
-      `<tr><td style="width:60%">${esc(r.text)}</td><td>${r.score > 0.35 ? '<span class="ok">supported</span>' : r.score > 0.12 ? 'partly' : '<span class="no">not found</span>'}${r.hit.length ? ' <span style="color:var(--fg3);font-size:12px">(' + r.hit.slice(0, 5).map(esc).join(', ') + ')</span>' : ''}</td></tr>`).join('')}</tbody></table>
-      <div class="note">Scored by how much of each option's wording appears in the best-matching answers above. It is a hint, not a verdict.</div></div>`;
+    if (support.tooAlike) h += `<h2>What your material says about each option</h2><div class="card"><div class="note">Your options are variations of the same sentence, so word-overlap scoring would tell you nothing. Use the calculation and the matched questions instead.</div></div>`;
+    else {
+      const inOrder = support.scored.slice().sort((a, b) => a.i - b.i);          // the order you pasted them
+      const letters = 'abcdefgh';
+      h += `<h2>What your material says about each option</h2><div class="card">
+        ${support.negated ? '<div class="note warn" style="margin:0 0 10px">This is a <b>which-is-wrong</b> question, so a strong match here counts <i>against</i> an option: it means the material discusses that claim, not that the claim is false. Expect three good matches and pick the odd one out.</div>' : ''}
+        <table><tbody>${inOrder.map(r => `<tr>
+          <td style="width:52%"><b>${letters[r.i]})</b> ${esc(r.text)}</td>
+          <td>${r.own
+            ? `<div style="font-size:13px">closest note: <b>${esc(r.own.e.qa.q.slice(0, 72))}</b></div>
+               <div style="color:var(--fg3);font-size:12px">${r.ownScore > 55 ? 'strong match' : r.ownScore > 25 ? 'partial match' : 'weak match'}${r.hit.length ? ' · shares: ' + r.hit.slice(0, 5).map(esc).join(', ') : ''}</div>`
+            : '<span class="no">nothing close in the bank</span>'}</td></tr>`).join('')}</tbody></table>
+        <div class="note">Options are listed in the order you pasted them. Each row is searched against the whole Q&A bank on its own, so a match means your material discusses that wording — never that the statement is true. Open the note and read it.</div></div>`;
+    }
   }
 
   if (exHits.length) {

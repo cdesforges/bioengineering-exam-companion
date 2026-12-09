@@ -292,7 +292,7 @@ with sync_playwright() as p:
     pg.fill("#qa", "Order by size, smallest to largest: a) aa sequences of length 10, b) DNA sequences of length 15, c) aa sequences of length 12, d) DNA sequences of length 22")
     pg.click("#qarun"); pg.wait_for_timeout(800)
     o = pg.inner_text("#qaout")
-    ck("verbatim past-exam question is flagged", "past paper" in o.lower(), o[:160].replace("\n", " | "))
+    ck("verbatim past-exam question is flagged", "question from" in o.lower(), o[:160].replace("\n", " | "))
     ck("its recorded answer is shown", "b), a), d), c)" in o, o[:260].replace("\n", " | "))
     ck("no example numbers from an unrelated calculator", "221184" not in o, o[:300].replace("\n", " | "))
     ck("unmatched calculator is collapsed, not run", "was not run" in o, o[:400].replace("\n", " | "))
@@ -303,6 +303,22 @@ with sync_playwright() as p:
     pg.click("#qarun"); pg.wait_for_timeout(800)
     o2 = pg.inner_text("#qaout")
     ck("reworded version still computes its own numbers", "20^7" in o2.replace(" ", "") or "7" in o2, o2[:200].replace("\n", " | "))
+
+    # --- negated questions: no verdict, options in paste order, each with its own evidence ---
+    pg.fill("#qa", "What is INCORRECT about diffusion?\nDiffusion determines how big living cells can be.\nDiffusion time scales with the square of distance.\nFlux is proportional to the concentration gradient.\nThe diffusion coefficient scales with the square of particle size.")
+    pg.click("#qarun"); pg.wait_for_timeout(1500)
+    o = pg.inner_text("#qaout")
+    ck("verbatim negated question shows the paper's marked answer", "marked answer" in o.lower() and "square of particle size" in o.lower(), o[:200].replace("\n", " | "))
+    ck("an option that IS in the material is not labelled 'not found'", "not found" not in o.lower(), o[o.lower().find("each option"):][:300].replace("\n", " | "))
+    ck("option (a) finds its own note", "diffusion limit how big cells" in o.lower(), o[o.lower().find("each option"):][:300].replace("\n", " | "))
+    ck("options are lettered in paste order", "a)" in o and "b)" in o and "c)" in o, o[o.lower().find("each option"):][:160].replace("\n", " | "))
+
+    pg.fill("#qa", "Which of these statements about molecular diffusion is false?\nA cell cannot grow beyond a certain size because of it.\nThe time needed grows with the square of the distance covered.\nThe flux follows the steepness of the concentration profile.\nA particle twice as large diffuses four times more slowly.")
+    pg.click("#qarun"); pg.wait_for_timeout(1500)
+    o = pg.inner_text("#qaout")
+    ck("a reworded question does not claim to be a past paper", "question from" not in o.lower(), o[:160].replace("\n", " | "))
+    ck("no verdict is offered on a which-is-wrong question", "no verdict" in o.lower(), o[:160].replace("\n", " | "))
+    ck("it explains that a strong match counts against an option", "counts" in o.lower() and "against" in o.lower(), o[:300].replace("\n", " | "))
 
     # --- typo tolerance in the real page ---
     pg.click('#nav button[data-go="search"]') if pg.locator('#nav button[data-go="search"]').count() else None
