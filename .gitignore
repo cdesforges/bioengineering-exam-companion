@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+*.log
+*.tgz
+
+# The slide images (~31 MB of JPEGs rendered from the DTU lecture PDFs) are deliberately
+# NOT in this repository: they are course material, not mine to redistribute. Regenerate
+# them from the original PDFs with tools/ocr-slides.sh + tools/make-slides.js.
+exam-companion-assets/
