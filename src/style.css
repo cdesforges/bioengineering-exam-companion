@@ -146,3 +146,17 @@ nav button[data-go="assist"]{color:var(--acc2);font-weight:600}
 .slidedet{margin-top:10px}
 .slidedet .slidecard img{max-height:160px;object-fit:contain;background:var(--bg3)}
 .pill.src{color:var(--fg3);border-color:var(--line);font-size:10px}
+
+/* anything the assistant cites can be opened */
+.card.clickable{cursor:pointer;transition:border-color .12s,background .12s}
+.card.clickable:hover{border-color:var(--ok);background:var(--bg3)}
+.card.clickable .t::after,.card.clickable .lbl::after{content:' \2197';color:var(--fg3);font-size:12px}
+a.entlink{color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+a.entlink:hover{color:var(--ok);text-decoration-style:solid}
+@keyframes flashfade{from{background:rgba(120,200,140,.18)}to{background:transparent}}
+.flash{animation:flashfade 1.8s ease-out;border-radius:10px}
+
+.backbar{margin:0 0 10px}
+.backbar button{font-size:13px}
+
+.card.slide img,.slidecard img{aspect-ratio:900/485;object-fit:contain;background:var(--bg3)}

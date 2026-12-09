@@ -304,7 +304,66 @@ with sync_playwright() as p:
     o2 = pg.inner_text("#qaout")
     ck("reworded version still computes its own numbers", "20^7" in o2.replace(" ", "") or "7" in o2, o2[:200].replace("\n", " | "))
 
+    # --- clicking a slide lands ON that slide, not at the top of the deck ---
+    pg.click('#nav button[data-go="assist"]'); pg.wait_for_selector("#qa")
+    pg.fill("#qa", "Why does diffusion limit how big a cell can be?")
+    pg.click("#qarun"); pg.wait_for_timeout(1500)
+    if pg.locator('#qaout .slidecard').count():
+        want = pg.locator('#qaout .slidecard').first.get_attribute("data-slidego")
+        pg.locator('#qaout .slidecard').first.click()
+        pg.wait_for_timeout(2600)
+        mod, n = want.split(":")
+        pos = pg.evaluate(f"""() => {{ const el=document.getElementById('slide-{mod}-{n}'); if(!el) return null;
+            const r=el.getBoundingClientRect(); return {{top:Math.round(r.top), scroll:Math.round(window.scrollY)}}; }}""")
+        ck("the clicked slide exists on the slides page", pos is not None, "missing")
+        if pos:
+            ck("the page did not scroll back to the top", pos["scroll"] > 100, f"scrollY={pos['scroll']}")
+            # the property that matters: the slide you clicked is the one at the top of the view,
+            # not merely somewhere on the page (this container has no slide images, so exact
+            # pixel offsets drift as the broken-image handlers fire)
+            nearest = pg.evaluate("""() => { let best=null, bd=1e9;
+                document.querySelectorAll('.card.slide').forEach(el => { const t=Math.abs(el.getBoundingClientRect().top);
+                  if (t < bd) { bd = t; best = el.id; } }); return best; }""")
+            ck("the clicked slide is the one you land on", nearest == f"slide-{mod}-{n}", f"landed nearest {nearest}, wanted slide-{mod}-{n}")
+
+    # --- back navigation keeps your answer ---
+    pg.click('#nav button[data-go="assist"]'); pg.wait_for_selector("#qa")
+    pg.fill("#qa", "A spherical cell 8 um across holds ATP at 2 mM. Membrane capacitance 1 uF/cm2 at 60 mV. ATP hydrolysis 55 kJ/mol. Ratio of chemical to electrical energy?")
+    pg.click("#qarun"); pg.wait_for_timeout(1400)
+    before = len(pg.inner_text("#qaout"))
+    ck("the assistant produced a result to return to", before > 200, f"{before} chars")
+    pg.click('#nav button[data-go="slides"]'); pg.wait_for_timeout(500)
+    ck("leaving the tab offers a way back", pg.locator('.backbar button').count() == 1, "no back chip")
+    pg.locator('.backbar button').click(); pg.wait_for_timeout(600)
+    ck("the back chip restores the answer", len(pg.inner_text("#qaout")) == before, f"{len(pg.inner_text('#qaout'))} vs {before}")
+    ck("and the question it was answering", len(pg.input_value("#qa")) > 20, pg.input_value("#qa")[:40])
+    pg.click('#nav button[data-go="formulas"]'); pg.wait_for_timeout(400)
+    pg.go_back(); pg.wait_for_timeout(700)
+    ck("the browser Back button works", pg.evaluate("()=>location.hash") == "#assist", pg.evaluate("()=>location.hash"))
+    ck("and the answer survives it", len(pg.inner_text("#qaout")) == before, "lost")
+
+    # --- everything the assistant cites is clickable ---
+    pg.click('#nav button[data-go="assist"]'); pg.wait_for_selector("#qa")
+    pg.fill("#qa", "What is INCORRECT about diffusion?\nDiffusion determines how big living cells can be.\nDiffusion time scales with the square of distance.\nFlux is proportional to the concentration gradient.\nThe diffusion coefficient scales with the square of particle size.")
+    pg.click("#qarun"); pg.wait_for_timeout(1500)
+    nclick = pg.locator('#qaout .clickable').count()
+    nlink = pg.locator('#qaout a.entlink').count()
+    ck("cited cards are clickable", nclick >= 4, f"{nclick} clickable cards")
+    ck("each option's closest note is a link", nlink >= 3, f"{nlink} note links")
+    pg.locator('#qaout .clickable').last.click(); pg.wait_for_timeout(800)
+    on = pg.evaluate("() => { const b=document.querySelector('#nav button.on'); return b ? b.textContent : ''; }")
+    flashed = pg.evaluate("() => { const f=document.querySelector('.flash'); return f ? (f.id || '') : ''; }")
+    ck("clicking a cited card opens its page", on.strip() != "", f"landed on '{on}'")
+    ck("it jumps to the exact item and highlights it", flashed.startswith("exq-") or flashed.startswith("qa-"), f"flashed '{flashed}'")
+    pg.click('#nav button[data-go="assist"]'); pg.wait_for_selector("#qa")
+    pg.fill("#qa", "Why do biofilms tolerate antibiotics better than planktonic cells?")
+    pg.click("#qarun"); pg.wait_for_timeout(1500)
+    if pg.locator('#qaout .clickable').count():
+        pg.locator('#qaout .clickable').first.click(); pg.wait_for_timeout(700)
+        ck("a Q&A card opens the Q&A bank", pg.evaluate("() => (document.querySelector('#nav button.on')||{}).textContent || ''").strip() != "", "ok")
+
     # --- negated questions: no verdict, options in paste order, each with its own evidence ---
+    pg.click('#nav button[data-go="assist"]'); pg.wait_for_selector("#qa")
     pg.fill("#qa", "What is INCORRECT about diffusion?\nDiffusion determines how big living cells can be.\nDiffusion time scales with the square of distance.\nFlux is proportional to the concentration gradient.\nThe diffusion coefficient scales with the square of particle size.")
     pg.click("#qarun"); pg.wait_for_timeout(1500)
     o = pg.inner_text("#qaout")

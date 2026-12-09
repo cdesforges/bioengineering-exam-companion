@@ -150,6 +150,20 @@ nav button[data-go="assist"]{color:var(--acc2);font-weight:600}
 .slidedet{margin-top:10px}
 .slidedet .slidecard img{max-height:160px;object-fit:contain;background:var(--bg3)}
 .pill.src{color:var(--fg3);border-color:var(--line);font-size:10px}
+
+/* anything the assistant cites can be opened */
+.card.clickable{cursor:pointer;transition:border-color .12s,background .12s}
+.card.clickable:hover{border-color:var(--ok);background:var(--bg3)}
+.card.clickable .t::after,.card.clickable .lbl::after{content:' \2197';color:var(--fg3);font-size:12px}
+a.entlink{color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+a.entlink:hover{color:var(--ok);text-decoration-style:solid}
+@keyframes flashfade{from{background:rgba(120,200,140,.18)}to{background:transparent}}
+.flash{animation:flashfade 1.8s ease-out;border-radius:10px}
+
+.backbar{margin:0 0 10px}
+.backbar button{font-size:13px}
+
+.card.slide img,.slidecard img{aspect-ratio:900/485;object-fit:contain;background:var(--bg3)}
 </style>
 </head><body>
 <header id="top">
@@ -3495,7 +3509,7 @@ const el = (h) => { const d = document.createElement('div'); d.innerHTML = h.tri
 
 // ===== page registry =====
 const PAGES = [];
-function page(id, label, render) { PAGES.push({ id, label, render }); }
+function page(id, label, render, after) { PAGES.push({ id, label, render, after }); }
 
 // ---------- Home ----------
 page('home', 'Start here', () => {
@@ -3611,7 +3625,7 @@ page('exams', 'Past exams', () => {
 });
 
 function qCard(eid, i, q) {
-  return `<div class="card" data-q="${eid}-${i}">
+  return `<div class="card" id="exq-${eid}-${i}" data-q="${eid}-${i}">
     <div><span class="pill ${modClass(q.mod)}">${q.mod}</span>${q.calc ? `<span class="pill">calc: ${q.calc}</span>` : ''}</div>
     <div style="margin:8px 0;font-size:15px">${esc(q.q)}</div>
     <ul class="qopts">${q.o.map((o, j) => `<li data-opt="${j}" data-ans="${q.ans}">${esc(o)}</li>`).join('')}</ul>
@@ -3647,7 +3661,12 @@ ca. 34000"></textarea>
       <span style="color:var(--fg3);font-size:12.5px">Ctrl/⌘ + Enter also runs it</span>
     </div>
   </div>
-  <div id="qaout"></div>`);
+  <div id="qaout"></div>`, () => {
+    // restore the previous run when you come back from a slide or an exam page
+    const ta = document.getElementById('qa'), out = document.getElementById('qaout');
+    if (ta && LAST_ASSIST.q) ta.value = LAST_ASSIST.q;
+    if (out && LAST_ASSIST.html) { out.innerHTML = LAST_ASSIST.html; ASSIST_REFS = LAST_ASSIST.refs || []; }
+  });
 
 function runAssistant() {
   const text = document.getElementById('qa').value.trim();
@@ -3671,6 +3690,7 @@ function runAssistant() {
   const slideHits = runSearch(INDEX.filter(e => e.slide), terms.slice(0, 7).join(' ')).hits.slice(0, 4);
 
   let h = '';
+  ASSIST_REFS = [];
 
   // ---- is this (almost) a past-exam question we already hold the answer to? ----
   // Compare against the stored question TOGETHER WITH its options, since that is what gets pasted.
@@ -3689,7 +3709,8 @@ function runAssistant() {
   }
   if (verbatim) {
     const q = verbatim.q;
-    h += `<div class="card verdict"><div class="lbl">This is a question from ${esc(verbatim.paper)}</div>
+    const vIdx = EXAMS.find(x => x.id === verbatim.paper).qs.indexOf(q);
+    h += `<div class="card verdict clickable" data-goto="exams" data-anchor="exq-${verbatim.paper}-${vIdx}" title="Open this question in Past exams"><div class="lbl">This is a question from ${esc(verbatim.paper)} — click to open it</div>
       <div style="color:var(--fg2);font-size:14px;margin:2px 0 6px">${Math.round(verbatim.j * 100)}% of the wording matches — <b>${esc(q.q.slice(0, 120))}</b></div>
       <div style="font-size:16px;margin:4px 0">Marked answer: <b>${esc(q.o[q.ans])}</b></div>
       ${q.ex ? `<div class="expl" style="margin-top:6px">${esc(q.ex)}</div>` : ''}
@@ -3809,7 +3830,7 @@ function runAssistant() {
   if (qaHits2.length) {
     h += `<h2>Closest questions in the bank</h2>`;
     qaHits2.forEach(x => {
-      h += `<div class="card"><div style="font-weight:600">${esc(x.e.qa.q)} ${x.e.qa.m ? `<span class="pill ${modClass(x.e.qa.m)}">${x.e.qa.m}</span>` : ''}<span class="pill src">${esc(x.e.qa.src)}</span></div>
+      h += `<div class="card clickable"${refAttr(x.e)} title="Open this in the Q&A bank"><div style="font-weight:600">${esc(x.e.qa.q)} ${x.e.qa.m ? `<span class="pill ${modClass(x.e.qa.m)}">${x.e.qa.m}</span>` : ''}<span class="pill src">${esc(x.e.qa.src)}</span></div>
         <div style="color:var(--fg2);font-size:14px;margin-top:6px">${makeSnippet(x, 700)}</div></div>`;
     });
   }
@@ -3824,7 +3845,7 @@ function runAssistant() {
         <table><tbody>${inOrder.map(r => `<tr>
           <td style="width:52%"><b>${letters[r.i]})</b> ${esc(r.text)}</td>
           <td>${r.own
-            ? `<div style="font-size:13px">closest note: <b>${esc(r.own.e.qa.q.slice(0, 72))}</b></div>
+            ? `<div style="font-size:13px">closest note: <a href="#" class="entlink"${refAttr(r.own.e)}><b>${esc(r.own.e.qa.q.slice(0, 72))}</b></a></div>
                <div style="color:var(--fg3);font-size:12px">${r.ownScore > 55 ? 'strong match' : r.ownScore > 25 ? 'partial match' : 'weak match'}${r.hit.length ? ' · shares: ' + r.hit.slice(0, 5).map(esc).join(', ') : ''}</div>`
             : '<span class="no">nothing close in the bank</span>'}</td></tr>`).join('')}</tbody></table>
         <div class="note">Options are listed in the order you pasted them. Each row is searched against the whole Q&A bank on its own, so a match means your material discusses that wording — never that the statement is true. Open the note and read it.</div></div>`;
@@ -3833,7 +3854,7 @@ function runAssistant() {
 
   if (exHits.length) {
     h += `<h2>Similar past-exam questions</h2>`;
-    exHits.forEach(x => { h += `<div class="card tight"><div class="t"><b>${esc(x.e.title)}</b> <span class="pill ${modClass(x.e.tag)}">${esc(x.e.tag)}</span></div><div class="s" style="font-size:13.5px;color:var(--fg2);margin-top:4px">${makeSnippet(x, 320)}</div></div>`; });
+    exHits.forEach(x => { h += `<div class="card tight clickable"${refAttr(x.e)} title="Open this question in Past exams"><div class="t"><b>${esc(x.e.title)}</b> <span class="pill ${modClass(x.e.tag)}">${esc(x.e.tag)}</span></div><div class="s" style="font-size:13.5px;color:var(--fg2);margin-top:4px">${makeSnippet(x, 320)}</div></div>`; });
   }
 
   if (slideHits.length) {
@@ -3845,12 +3866,13 @@ function runAssistant() {
   if (ev.length) {
     h += `<h2>From your notes and formulas</h2>`;
     ev.filter(x => !x.e.slide).slice(0, 6).forEach(x => {
-      h += `<div class="card tight"><div class="t"><b>${esc(x.e.title)}</b> ${x.e.tag ? `<span class="pill ${modClass(x.e.tag)}">${esc(x.e.tag)}</span>` : ''}</div><div class="s" style="font-size:13.5px;color:var(--fg2);margin-top:4px">${makeSnippet(x, 300)}</div></div>`;
+      h += `<div class="card tight clickable"${refAttr(x.e)} title="Open this"><div class="t"><b>${esc(x.e.title)}</b> ${x.e.tag ? `<span class="pill ${modClass(x.e.tag)}">${esc(x.e.tag)}</span>` : ''}</div><div class="s" style="font-size:13.5px;color:var(--fg2);margin-top:4px">${makeSnippet(x, 300)}</div></div>`;
     });
   }
 
   h += `<div class="card tight"><div class="lbl">Key terms it searched on</div><div style="font-family:var(--mono);font-size:13px;color:var(--fg2)">${terms.map(esc).join(' · ')}</div></div>`;
   out.innerHTML = h || '<div class="note">Nothing matched. Try the search box with a couple of words from the question.</div>';
+  LAST_ASSIST = { q: text, html: out.innerHTML, refs: ASSIST_REFS.slice() };
   out.scrollIntoView({ block: 'start' });
 }
 
@@ -3867,6 +3889,12 @@ page('slides', 'Slides', () => {
   </div>
   <div id="slidelist"></div>`;
 });
+function scrollToEl(el) {
+  if (!el) return;
+  const hdr = document.querySelector('header');
+  const off = (hdr ? hdr.getBoundingClientRect().height : 0) + 10;
+  window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - off));
+}
 function renderSlides(anchorN) {
   const box = document.getElementById('slidelist'); if (!box) return;
   box.innerHTML = SLIDES[slideMod].map(p => `<div class="card slide" id="slide-${slideMod}-${p.n}">
@@ -3874,7 +3902,31 @@ function renderSlides(anchorN) {
     <img loading="lazy" src="${slideImg(slideMod, p.n)}" alt="${slideMod} slide ${p.n}" onerror="this.classList.add('missing')">
     <details><summary>Text &amp; notes on this slide</summary><div class="slidetext">${esc(p.t) || '<i>no text recognised on this slide</i>'}</div></details>
   </div>`).join('');
-  if (anchorN) { const n = document.getElementById('slide-' + slideMod + '-' + anchorN); if (n) { n.scrollIntoView({ block: 'start' }); n.style.outline = '2px solid var(--acc)'; setTimeout(() => n.style.outline = '', 2000); } }
+  if (!anchorN) return false;
+  const n = document.getElementById('slide-' + slideMod + '-' + anchorN);
+  if (!n) return false;
+  // images are lazy, so the page reflows as they arrive; reserve the space, load this one eagerly
+  // and re-settle a couple of times so the slide stays under the cursor instead of drifting away
+  const img = n.querySelector('img');
+  if (img) {
+    img.loading = 'eager';
+    if (!img.complete) { img.addEventListener('load', () => scrollToEl(n), { once: true }); img.addEventListener('error', () => scrollToEl(n), { once: true }); }
+  }
+  // Keep re-aligning until the page stops moving under us: images above this one load (or fail)
+  // asynchronously and reflow the list, which otherwise leaves you a slide or two off target.
+  let stable = 0, tries = 0;
+  const hdrH = () => { const hd = document.querySelector('header'); return (hd ? hd.getBoundingClientRect().height : 0) + 10; };
+  const settle = () => {
+    const off = Math.abs(n.getBoundingClientRect().top - hdrH());
+    if (off < 4) stable++; else { stable = 0; scrollToEl(n); }
+    if (++tries < 30 && stable < 3) setTimeout(settle, 70);
+  };
+  settle();
+  requestAnimationFrame(settle);
+  n.classList.add('flash');
+  n.style.outline = '2px solid var(--acc)';
+  setTimeout(() => { n.style.outline = ''; n.classList.remove('flash'); }, 2200);
+  return true;
 }
 
 // ---------- Q&A corpus ----------
@@ -3963,7 +4015,7 @@ function idx(page, anchor, title, body, tag) { INDEX.push({ page, anchor, title,
 FORMULAS.forEach(f => idx('formulas', f.id, f.name, [f.tex, f.use, f.intuition, f.worked, ...f.vars.map(v => v.join(' '))].join(' · '), f.mod));
 CALCS.forEach(c => idx('calcs', 'calc-' + c.id, 'Calculator: ' + c.name, c.why + ' · ' + c.formula + ' · ' + c.inputs.map(i => i.label).join(', '), c.mod));
 Object.entries(THEORY).forEach(([k, v]) => v.sections.forEach((s, i) => idx('t' + k, k + '-s' + i, v.title.split('— ')[1] + ' → ' + s.h, s.b.join(' '), k)));
-EXAMS.forEach(e => e.qs.forEach((q, i) => idx('exams', null, e.id + ': ' + q.q.slice(0, 90), q.q + ' ' + q.o.join(' ') + ' ' + (q.ex || ''), q.mod)));
+EXAMS.forEach(e => e.qs.forEach((q, i) => idx('exams', 'exq-' + e.id + '-' + i, e.id + ': ' + q.q.slice(0, 90), q.q + ' ' + q.o.join(' ') + ' ' + (q.ex || ''), q.mod)));
 GLOSSARY.forEach(g => idx('glossary', 'g-' + g[0].toLowerCase().replace(/[^a-z0-9]+/g, '-'), g[0], g[1], g[2]));
 CONSTANTS.forEach(c => idx('ref', null, c[0] + ' = ' + c[2], c[1] + ' ' + c[3], 'const'));
 FACTS.forEach(f => idx('ref', null, f[0], f[1], 'number'));
@@ -4017,15 +4069,29 @@ function searchHelpHtml(open) {
 
 // ===== app =====
 let current = 'home';
-function go(id, anchor) {
+let SUPPRESS_HASH = false;
+function go(id, anchor, fromHash) {
   current = id;
+  if (!fromHash) {
+    const want = '#' + id + (anchor ? '/' + anchor : '');
+    if (location.hash !== want) { SUPPRESS_HASH = true; location.hash = want; setTimeout(() => SUPPRESS_HASH = false, 0); }
+  }
   const p = PAGES.find(x => x.id === id) || PAGES[0];
   document.getElementById('main').innerHTML = p.render();
+  if (p.after) p.after();
+  // a way back to the answer you were reading, for when the browser's Back button is not to hand
+  if (id !== 'assist' && LAST_ASSIST.html) {
+    const bar = document.createElement('div');
+    bar.className = 'backbar';
+    bar.innerHTML = '<button class="ghost" data-go="assist">← back to your answer</button>';
+    document.getElementById('main').prepend(bar);
+  }
   [...document.querySelectorAll('#nav button')].forEach(b => b.classList.toggle('on', b.dataset.go === id));
   if (id === 'ref') buildCodonTable();
-  if (id === 'slides') renderSlides(window.__slideJump), window.__slideJump = null;
-  if (anchor) { const n = document.getElementById(anchor); if (n) { n.scrollIntoView({ block: 'start' }); n.style.outline = '2px solid var(--acc)'; setTimeout(() => n.style.outline = '', 1600); } }
-  else window.scrollTo(0, 0);
+  let jumped = false;
+  if (id === 'slides') { jumped = renderSlides(window.__slideJump); window.__slideJump = null; }
+  if (anchor) { const n = document.getElementById(anchor); if (n) { scrollToEl(n); n.style.outline = '2px solid var(--acc)'; setTimeout(() => n.style.outline = '', 1600); } }
+  else if (!jumped) window.scrollTo(0, 0);
 }
 function buildCodonTable() {
   const box = document.getElementById('codontable'); if (!box) return;
@@ -4040,13 +4106,15 @@ function buildCodonTable() {
 document.getElementById('nav').innerHTML = PAGES.map(p => `<button data-go="${p.id}">${p.label}</button>`).join('');
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-go],[data-run],[data-opt],[data-goto],[data-quiz],[data-mode],[data-slidemod],[data-slidego],[data-qafilter],#qnext,#qarun,#qaclear');
+  const t = e.target.closest('[data-ent],[data-anchor],[data-go],[data-run],[data-opt],[data-goto],[data-quiz],[data-mode],[data-slidemod],[data-slidego],[data-qafilter],#qnext,#qarun,#qaclear');
   if (!t) return;
+  if (t.dataset.ent !== undefined) { e.preventDefault(); goEntry(ASSIST_REFS[+t.dataset.ent]); return; }
+  if (t.dataset.anchor && t.dataset.goto) { e.preventDefault(); const a = t.dataset.anchor; go(t.dataset.goto, a); setTimeout(() => { const el = document.getElementById(a); if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }, 60); return; }
   if (t.dataset.go) { go(t.dataset.go); return; }
   if (t.dataset.slidemod) { slideMod = t.dataset.slidemod; go('slides'); return; }
   if (t.dataset.qafilter) { qaFilter = t.dataset.qafilter; go('qa'); return; }
   if (t.id === 'qarun') { e.preventDefault(); runAssistant(); return; }
-  if (t.id === 'qaclear') { e.preventDefault(); document.getElementById('qa').value = ''; document.getElementById('qaout').innerHTML = ''; return; }
+  if (t.id === 'qaclear') { e.preventDefault(); document.getElementById('qa').value = ''; document.getElementById('qaout').innerHTML = ''; LAST_ASSIST = { q: '', html: '', refs: [] }; return; }
   if (t.dataset.slidego) { e.preventDefault(); const [m, n] = t.dataset.slidego.split(':'); slideMod = m; window.__slideJump = +n; go('slides'); return; }
   if (t.dataset.run) { e.preventDefault(); runCalc(t.dataset.run); return; }
   if (t.dataset.mode === 'quiz') { e.preventDefault(); go('quiz'); return; }
@@ -4096,6 +4164,20 @@ function renderResults(v) {
   if (sb) sb.onclick = ev => { ev.stopPropagation(); document.getElementById('syntaxbox').classList.toggle('hidden'); bindExamples(); };
   [...box.querySelectorAll('.hit[data-hit]')].forEach((n, i) => n.onclick = () => openHit(hits[i]));
 }
+// Everything the assistant cites is clickable: each rendered card registers the index entry it
+// came from, and clicking the card opens that entry on its own page.
+let ASSIST_REFS = [];
+let LAST_ASSIST = { q: '', html: '', refs: [] };
+function refAttr(e) { if (!e) return ''; ASSIST_REFS.push(e); return ' data-ent="' + (ASSIST_REFS.length - 1) + '"'; }
+function goEntry(e) {
+  if (!e) return;
+  if (e.slide) { slideMod = e.slide.mod; window.__slideJump = e.slide.n; go('slides'); return; }
+  go(e.page, e.anchor || null);
+  if (e.anchor) setTimeout(() => {
+    const el = document.getElementById(e.anchor);
+    if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
+  }, 60);
+}
 function openHit(h) {
   if (!h) return;
   const box = document.getElementById('results');
@@ -4128,7 +4210,16 @@ document.getElementById('q').addEventListener('input', e => renderResults(e.targ
 document.getElementById('q').addEventListener('focus', e => renderResults(e.target.value.trim()));
 document.getElementById('q').addEventListener('click', e => { e.stopPropagation(); renderResults(e.target.value.trim()); });
 document.addEventListener('click', e => { if (!e.target.closest('#results') && !e.target.closest('.searchwrap')) document.getElementById('results').classList.add('hidden'); });
-go('home');
+
+// Back/forward in the browser walk the pages you visited; a hash in the URL is a deep link.
+function routeFromHash() {
+  const raw = (location.hash || '').replace(/^#/, '');
+  if (!raw) { go('home', null, true); return; }
+  const [id, anchor] = raw.split('/');
+  if (PAGES.some(p => p.id === id)) go(id, anchor || null, true);
+}
+window.addEventListener('hashchange', () => { if (!SUPPRESS_HASH) routeFromHash(); });
+if (location.hash) routeFromHash(); else go('home');
 
 </script>
 </body></html>
