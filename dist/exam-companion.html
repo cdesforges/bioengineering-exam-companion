@@ -164,6 +164,9 @@ a.entlink:hover{color:var(--ok);text-decoration-style:solid}
 .backbar button{font-size:13px}
 
 .card.slide img,.slidecard img{aspect-ratio:900/485;object-fit:contain;background:var(--bg3)}
+ul.claims{margin:6px 0 0;padding-left:18px}
+ul.claims li{margin:0 0 8px;font-size:14px;line-height:1.45}
+.lbl.ok{color:var(--ok)}.lbl.no{color:var(--no)}
 </style>
 </head><body>
 <header id="top">
@@ -2110,6 +2113,507 @@ const EXAMTIPS = [
  ['Qualitative questions','Many are "which statement best describes…". The correct option is usually the most specific and mechanistic one; options that are absolute ("always", "only") are usually wrong.'],
 ];
 
+// Claim tables for "which statement about X is true / incorrect" questions.
+//
+//   t: [ claim, source? ]            — true statements
+//   f: [ claim, why it is false, source? ]
+//
+// Claims marked with a paper id (E25, F26, J25, P18) are taken verbatim from that paper's own
+// options and are verified by its answer key: in a "which is NOT true" question the marked answer
+// is false and the other three are true. Unmarked claims come from the lecture slides, the
+// exercise sheets with solutions and the compendia.
+const CLAIMS = [
+
+// ============================ BIO1 — physics of life ============================
+{ mod:'BIO1', topic:'Water', aliases:['water','h2o','solvent','density anomaly','hydrophobic effect'],
+  t:[['It plays an important role in the energetics of protein folding','E25'],
+     ['It is a good solvent for polar and ionic species','E25'],
+     ['It has a low diffusivity across lipid bilayers','E25'],
+     ['Ions and polar molecules dissolve well in it'],
+     ['Its density maximum is at about 4 °C, so ice floats and lakes freeze from the top down'],
+     ['It is a polar molecule and forms an extensive hydrogen-bond network'],
+     ['It has an unusually high heat capacity, which buffers temperature changes'],
+     ['Liquid water is the one requirement common to every environment where active life is found']],
+  f:[['Its highest density is at 25 °C','The density maximum is at about 4 °C — the density anomaly. This is the classic distractor.','E25'],
+     ['Ice is denser than liquid water','The opposite: ice is less dense, which is why it floats and insulates the water beneath.'],
+     ['Water crosses lipid bilayers freely and rapidly','Bilayers are a barrier to water; permeability is low, which is why aquaporins exist.'],
+     ['Water is a non-polar solvent','It is strongly polar; that is what makes it a good solvent for ions and what drives the hydrophobic effect.'],
+     ['The hydrophobic effect is driven by attraction between non-polar groups','It is driven by water: burying non-polar surface releases ordered water and raises entropy.']] },
+
+{ mod:'BIO1', topic:'Diffusion', aliases:['diffusion','diffusive','brownian','fick','random walk'],
+  t:[['Diffusion determines how big living cells can be','F26'],
+     ['Diffusion time scales with the square of distance','F26'],
+     ['Flux is proportional to the concentration gradient','F26'],
+     ['It needs no energy input — it is driven by random thermal motion'],
+     ['It is fast over micrometres and hopeless over centimetres'],
+     ['The diffusion coefficient falls as the particle gets bigger, as 1/R']],
+  f:[['The diffusion coefficient scales with the square of particle size','Stokes–Einstein gives D = kBT/(6πηR) ∝ 1/R — inverse and linear, not R².','F26'],
+     ['Diffusion time scales linearly with distance','It scales with the SQUARE of distance: ten times further is a hundred times longer.'],
+     ['Diffusion requires ATP','It is passive; thermal motion supplies the energy.'],
+     ['A heavier particle of the same size diffuses more slowly','Stokes–Einstein contains radius and viscosity, not mass or density: a gold particle and a protein of equal diameter diffuse equally fast.'],
+     ['Stirring helps a bacterium mix its surroundings','At its size, flow is laminar and viscous; it cannot stir, which is why transport at that scale is diffusive.']] },
+
+{ mod:'BIO1', topic:'Osmosis and osmotic pressure', aliases:['osmosis','osmotic','turgor','van t hoff','semipermeable','tonicity'],
+  t:[['Water moves across a semipermeable membrane towards the more concentrated solution'],
+     ['Osmotic pressure follows Π = i·c·R·T, so it depends on the number of particles, not their identity'],
+     ['A salt that dissociates into more ions exerts proportionally more osmotic pressure'],
+     ['Turgor pressure from osmosis is what keeps plant cells rigid'],
+     ['The level on the concentrated side rises first, before any equilibrium is reached','J25']],
+  f:[['Osmotic pressure depends on the mass of the dissolved particles','It depends on their NUMBER (the van ’t Hoff factor), not their mass — 1 mM of a protein and 1 mM of glucose exert the same pressure.'],
+     ['Sugar moves across the membrane to equalise concentrations','The membrane is semipermeable: the solute cannot pass, which is the whole point. Water moves instead.'],
+     ['A 1 M NaCl solution and a 1 M glucose solution exert the same osmotic pressure','NaCl dissociates into two ions, so it exerts about twice as much.'],
+     ['Osmosis requires metabolic energy','It is passive and entropy-driven.']] },
+
+{ mod:'BIO1', topic:'Capillarity and surface tension', aliases:['capillary','capillarity','surface tension','jurin','meniscus','tree height'],
+  t:[['Rise height follows h = 2γcosθ/(ρgr), so a narrower tube lifts water higher'],
+     ['Capillarity alone cannot raise water to the top of a tall tree'],
+     ['Transpiration pull, not capillarity, is what carries water up a tree'],
+     ['Surface tension arises because molecules at the surface have fewer neighbours to bond with']],
+  f:[['A wider tube lifts water higher','Height goes as 1/r: the narrower the tube, the higher the rise.'],
+     ['Capillary action explains how water reaches the top of a 100 m tree','It would need a pore of roughly 0.15 µm and it is not how trees work; transpiration pull with cohesion does the job.'],
+     ['Surface tension increases with temperature','It decreases as temperature rises.']] },
+
+{ mod:'BIO1', topic:'Flow in tubes', aliases:['poiseuille','flow','reynolds','laminar','turbulent','blood flow','vessel','pipe'],
+  t:[['Flow rate goes as the fourth power of the diameter, so small changes in vessel radius change flow enormously'],
+     ['The body regulates blood flow mainly by changing vessel diameter'],
+     ['At the scale of a bacterium the Reynolds number is far below 1, so flow is laminar and viscous'],
+     ['Bulk flow, not diffusion, is what moves nutrients over centimetres to metres'],
+     ['Reynolds number is the ratio of inertial to viscous forces']],
+  f:[['Flow rate is proportional to the diameter squared','Hagen–Poiseuille gives the FOURTH power of diameter.'],
+     ['A swimming bacterium coasts when it stops beating its flagellum','At Re ≪ 1 it stops within an atom’s width; there is no coasting.'],
+     ['Turbulence helps bacteria mix nutrients','At their scale flow is laminar; turbulence is a large-scale, high-Reynolds phenomenon.'],
+     ['Doubling the pressure drop quadruples the flow','Flow is linear in the pressure drop; doubling it doubles the flow.']] },
+
+{ mod:'BIO1', topic:'Swimming versus waiting', aliases:['swim','swimming','motility','crossover distance','chemotaxis','wait for it to diffuse'],
+  t:[['Below a crossover distance of roughly 2D/v it is quicker to wait for food to diffuse than to swim to it'],
+     ['The crossover distance is typically tens of micrometres for a bacterium'],
+     ['Swimming is only worth the energy over distances beyond that crossover'],
+     ['Drag force on a sphere follows Stokes’ law, F = 6πηRv']],
+  f:[['Swimming is always faster than waiting for diffusion','Only beyond the crossover distance; below it, diffusion delivers food sooner than swimming can fetch it.'],
+     ['Drag grows with the volume of the swimmer','Stokes drag is linear in RADIUS, not volume.'],
+     ['The power needed to swim is linear in speed','Force is linear in speed, so power (force × speed) goes as the square.']] },
+
+{ mod:'BIO1', topic:'ATP and cellular energy', aliases:['atp','energy currency','equilibrium','free energy','energy storage','gibbs'],
+  t:[['Energy can be stored as an ion gradient across the membrane','J25'],
+     ['Energy can be stored as glucose molecules','J25'],
+     ['Energy can be stored as ATP held above its equilibrium concentration','J25'],
+     ['Free energy is only available when a system is held away from equilibrium'],
+     ['Hydrolysis of ATP releases roughly 30–50 kJ/mol under cellular conditions'],
+     ['A human turns over something on the order of their own body weight in ATP per day']],
+  f:[['Energy can be stored as ATP at its equilibrium concentration','At equilibrium ΔG = 0 and no work can be extracted. ATP is useful because the cell keeps [ATP]/[ADP] far above equilibrium.','J25'],
+     ['ATP is valuable because the phosphate bond itself is unusually strong','It is not a "high-energy bond" in isolation; the free energy comes from the cell holding the reaction far from equilibrium.'],
+     ['A cell at equilibrium with its surroundings is at its most efficient','A cell at equilibrium is dead; life requires a steady state maintained by throughput.']] },
+
+{ mod:'BIO1', topic:'Membranes, capacitance and ion channels', aliases:['membrane','bilayer','capacitor','capacitance','ion channel','voltage-gated','action potential','transistor'],
+  t:[['A lipid bilayer behaves as a capacitor: a thin insulator separating two conducting solutions'],
+     ['Specific membrane capacitance is about 1 µF/cm² for essentially all cells'],
+     ['A voltage-gated ion channel is the biological counterpart of a transistor: a voltage controls a current'],
+     ['Selectivity filters distinguish ions by size and charge, not by size alone'],
+     ['The electrical energy stored on a membrane is tiny compared with the chemical energy in its ATP']],
+  f:[['The membrane stores more energy electrically than the cell holds as ATP','The chemical store is orders of magnitude larger; the capacitor analogy is about signalling, not energy storage.'],
+     ['Membrane capacitance depends strongly on cell type','Specific capacitance is near-universal at about 1 µF/cm² because bilayer thickness is nearly constant.'],
+     ['Ion channels select purely by ion size','Charge and the energetics of dehydration matter as much as size — K⁺ channels pass the larger K⁺ and reject the smaller Na⁺.']] },
+
+{ mod:'BIO1', topic:'Scaling and cell size', aliases:['scaling','allometry','body mass','surface to volume','cell size','kleiber','metabolic rate'],
+  t:[['Metabolic rate scales with body mass to a power well below 1, so large animals use less energy per kilogram'],
+     ['Surface-to-volume ratio falls as 1/R, which is why large cells struggle to supply themselves by diffusion'],
+     ['Diffusion sets an upper limit on how large a cell can be and still function'],
+     ['Allometric laws hold across many orders of magnitude of body mass']],
+  f:[['Metabolic rate per kilogram is the same in a mouse and an elephant','It falls with body mass — that is the content of the allometric law.'],
+     ['Surface-to-volume ratio rises as a cell gets bigger','It falls, which is precisely the problem for large cells.'],
+     ['Cells are limited in size mainly by the strength of the membrane','The binding constraint is transport: diffusion becomes too slow across large distances.']] },
+
+{ mod:'BIO1', topic:'Conditions for life and where it is found', aliases:['conditions for life','extremophile','habitable','where is life','requirements for life','hostile'],
+  t:[['Active life requires liquid water, an energy source, and the chemical elements to build from'],
+     ['Life is found in hot springs, deep-sea vents, ice and deep underground'],
+     ['Extremophiles show that the limits of life are set by chemistry, not by comfort'],
+     ['Most of Earth’s biomass by cell count is microbial']],
+  f:[['Life requires oxygen','Many organisms are anaerobic; oxygen was itself produced by life and is toxic to some lineages.'],
+     ['Life requires moderate temperatures around 20–40 °C','Organisms grow from below 0 °C to above 100 °C at pressure.'],
+     ['Liquid water is helpful but not essential','It is the one requirement shared by every environment where active life has been found.']] },
+
+// ============================ BIO2 — information and the central dogma ============================
+{ mod:'BIO2', topic:'DNA structure', aliases:['dna','double helix','base pair','watson','crick','nucleotide','chromatin'],
+  t:[['The two strands run antiparallel and are held together by hydrogen bonds between complementary bases'],
+     ['A pairs with T through two hydrogen bonds, G with C through three, so GC-rich DNA is more stable'],
+     ['The backbone is sugar–phosphate and is negatively charged, which is why DNA runs towards the anode in a gel'],
+     ['Base pairing is what makes DNA copyable and repairable: each strand is a template for the other'],
+     ['In eukaryotes DNA is wound round histones into chromatin, which compacts it by orders of magnitude']],
+  f:[['A pairs with G and C with T','A–T and G–C are the complementary pairs; purines pair with pyrimidines.'],
+     ['A–T pairs are held by three hydrogen bonds and G–C by two','It is the other way round: A–T has two, G–C has three.'],
+     ['The two strands run in the same direction','They are antiparallel, 5′→3′ against 3′→5′.'],
+     ['The DNA backbone is uncharged','It carries one negative charge per phosphate, which is the basis of gel electrophoresis.'],
+     ['AT-rich regions are the hardest to melt','GC-rich regions are harder to melt; AT-rich regions open first, which is why origins are AT-rich.']] },
+
+{ mod:'BIO2', topic:'The genetic code', aliases:['genetic code','codon','degenerate','reading frame','start codon','stop codon','wobble'],
+  t:[['There are 64 codons for 20 amino acids plus stop, so the code is degenerate'],
+     ['Most of the redundancy sits in the third codon position, which buffers point mutations'],
+     ['Methionine and tryptophan have a single codon each; leucine, serine and arginine have six'],
+     ['The three stop codons are UAA, UAG and UGA'],
+     ['The code is nearly universal, which is what makes genes transferable between organisms'],
+     ['Back-translation is not unique: a peptide corresponds to many possible DNA sequences']],
+  f:[['Each amino acid has exactly one codon','The code is degenerate — only Met and Trp are unique.'],
+     ['The code is ambiguous: one codon can specify different amino acids','One codon means one amino acid; it is redundant, not ambiguous.'],
+     ['Degeneracy is spread evenly across all three positions','It is concentrated in the third position.'],
+     ['A protein sequence can be back-translated to a single DNA sequence','Multiply the codon counts: a short peptide already has thousands of possible genes.'],
+     ['The genetic code is completely universal','It is NEARLY universal; mitochondria and some organisms differ in a few codons.']] },
+
+{ mod:'BIO2', topic:'Central dogma', aliases:['central dogma','transcription','translation','reverse transcription','information flow'],
+  t:[['DNA → RNA → protein is the normal direction of information flow'],
+     ['RNA → DNA happens: reverse transcriptase does it, in retroviruses and in the lab'],
+     ['RNA → RNA happens: RNA viruses replicate their genomes with RNA-dependent RNA polymerase'],
+     ['Information does not flow from protein back to nucleic acid'],
+     ['One gene can give rise to many protein species through splicing and modification']],
+  f:[['Protein → RNA is a valid extension of the central dogma','No mechanism reads a protein back into a nucleic-acid sequence.','E25'],
+     ['Protein → DNA is a valid extension of the central dogma','Same reason: there is no reverse translation.','E25'],
+     ['Reverse transcription violates the central dogma','It was an addition to it, not a violation; the dogma forbids only protein → nucleic acid.'],
+     ['Each gene produces exactly one protein','Alternative splicing and post-translational modification give many products per gene.']] },
+
+{ mod:'BIO2', topic:'Translation and the ribosome', aliases:['translation','ribosome','trna','anticodon','elongation','peptide bond'],
+  t:[['The ribosome is a ribozyme: peptide-bond formation is catalysed by RNA, not protein'],
+     ['tRNAs are the adaptors that read a codon with their anticodon and carry the matching amino acid'],
+     ['Bacterial ribosomes add roughly 10–20 amino acids per second'],
+     ['Accuracy comes from kinetic proofreading, not from binding energy alone'],
+     ['Translation costs about four ATP equivalents per peptide bond, making protein synthesis the cell’s largest energy expense']],
+  f:[['The catalytic site of the ribosome is made of protein','It is RNA — the ribosome is a ribozyme; the proteins are structural.'],
+     ['tRNA selection is accurate because correct and incorrect codon–anticodon pairs differ greatly in binding energy','The difference is only a few kJ/mol, far too small for the observed accuracy; proofreading supplies the rest.'],
+     ['Translation is cheap compared with other cellular processes','It dominates the energy budget of a growing cell.']] },
+
+{ mod:'BIO2', topic:'Kinetic proofreading and fidelity', aliases:['proofreading','fidelity','error rate','discrimination','hopfield','accuracy'],
+  t:[['Equilibrium binding alone gives an error rate of roughly 1 in 100 for tRNA selection'],
+     ['A second, irreversible checking step multiplies the discrimination, taking the error rate to about 1 in 10 000'],
+     ['Proofreading costs energy — the discarded intermediates are paid for in GTP'],
+     ['The required energy difference for a given error rate is ΔE = RT·ln(1/error)']],
+  f:[['Proofreading is free','Each rejection step consumes energy; accuracy is bought with ATP/GTP.'],
+     ['A single binding step can reach an error rate of 1 in 10 000','That would need an energy difference far larger than the few kJ/mol actually available.'],
+     ['Proofreading works by binding the correct substrate more tightly','It works by giving the wrong substrate more chances to fall off before commitment.']] },
+
+{ mod:'BIO2', topic:'Mutations', aliases:['mutation','silent','missense','nonsense','frameshift','point mutation','substitution'],
+  t:[['A silent mutation changes the codon but not the amino acid, usually at the third position'],
+     ['A missense mutation swaps one amino acid for another'],
+     ['A nonsense mutation turns a sense codon into a stop, truncating the protein'],
+     ['An insertion or deletion that is not a multiple of three shifts the reading frame and scrambles everything downstream'],
+     ['Mutations arise randomly, before and independently of any selection pressure']],
+  f:[['A frameshift affects only the codon where it occurs','It changes every codon downstream, which is why it is usually the most damaging class.'],
+     ['Mutations arise in response to the challenge the organism faces','Luria and Delbrück showed they pre-exist; selection reveals them rather than causing them.'],
+     ['A silent mutation can never matter','It can: codon usage affects translation speed, folding and mRNA stability.']] },
+
+{ mod:'BIO2', topic:'PCR', aliases:['pcr','amplification','taq','thermocycler','primer','rt-pcr'],
+  t:[['PCR is based on repeated cycles of heating and cooling','J25'],
+     ['With PCR one can detect minute quantities of DNA','J25'],
+     ['PCR uses a thermostable polymerase from an extremophile','J25'],
+     ['Each cycle doubles the product, so yield grows as 2ⁿ'],
+     ['Taq polymerase comes from Thermus aquaticus, found in hot springs']],
+  f:[['With PCR one can directly detect and identify minute quantities of RNA','PCR needs a DNA template; RNA must first be reverse-transcribed (RT-PCR).','J25'],
+     ['PCR amplifies linearly with cycle number','It is exponential: 2ⁿ, which is why 30 cycles give a billionfold amplification.'],
+     ['PCR requires a living cell','It is entirely in vitro — that is the point of it.'],
+     ['A normal polymerase works fine if you add more each cycle','That was the original method; thermostability is what made the process automatable.']] },
+
+{ mod:'BIO2', topic:'Sequencing and synthesis of DNA', aliases:['sequencing','nanopore','sanger','chain termination','reading dna','writing dna','synthesis'],
+  t:[['Sequencing cost has fallen faster than Moore’s law over the past two decades'],
+     ['Nanopore sequencing reads long strands by the ionic-current change as each base passes through a pore'],
+     ['Chain-termination (Sanger) methods separate strands of different lengths'],
+     ['Writing DNA still lags reading it in both cost per base and achievable length'],
+     ['Chemical synthesis yield falls as yⁿ, which is what limits the length of a fragment you can order']],
+  f:[['Writing DNA is now cheaper than reading it','Reading is far ahead; synthesis is the more expensive and more length-limited of the two.'],
+     ['Sequencing cost has followed Moore’s law','It has fallen faster than Moore’s law.'],
+     ['Solid-phase synthesis can make a gene of any length in one piece','At 99 % per step, a 300-mer is already down to about 5 % yield; long constructs are assembled from fragments.']] },
+
+{ mod:'BIO2', topic:'Information content of DNA', aliases:['information','bits','bytes','entropy of a sequence','genome size','how many bits'],
+  t:[['One base carries 2 bits, because log₂4 = 2'],
+     ['A genome of B base pairs needs B/4 bytes if perfectly packed'],
+     ['One amino acid position carries log₂20 ≈ 4.32 bits'],
+     ['Genome size does not track organismal complexity, especially among eukaryotes'],
+     ['Much of a eukaryotic genome is repetitive or regulatory rather than protein-coding']],
+  f:[['One base carries 4 bits','Four possibilities means 2 bits, not 4.'],
+     ['A larger genome means a more complex organism','Some amphibians and plants have genomes far larger than ours; the extra is largely repetitive.'],
+     ['Nearly all of the human genome codes for protein','Only a small percentage does.']] },
+
+// ============================ BIO3 — proteins ============================
+{ mod:'BIO3', topic:'Protein folding', aliases:['folding','levinthal','funnel','native state','denaturation','anfinsen'],
+  t:[['Levinthal’s paradox: sampling every conformation would take longer than the age of the universe, so folding cannot be a random search'],
+     ['Folding is funnelled — partly correct structures are already downhill in free energy'],
+     ['The entropic cost of ordering the chain nearly cancels the enthalpy gained by packing and hydrogen bonding'],
+     ['The hydrophobic effect, driven by water, is the main force burying non-polar residues'],
+     ['The native structure is generally encoded by the sequence alone']],
+  f:[['A protein finds its fold by trying all possible conformations','That is precisely Levinthal’s paradox: it would take astronomically long. Folding is funnelled.'],
+     ['Folded proteins are very stable, typically by hundreds of kJ/mol','They are marginally stable, by only a few tens of kJ/mol.'],
+     ['Folding is driven by attraction between hydrophobic side chains','It is driven by water expelling them — an entropic effect, not a direct attraction.']] },
+
+{ mod:'BIO3', topic:'Intrinsically disordered regions', aliases:['idr','disordered','intrinsically disordered','condensate','phase separation','entropic spring'],
+  t:[['They can be involved in gene regulation','E25'],
+     ['They can drive liquid–liquid phase separation and condensate formation','E25'],
+     ['They can provide entropic elasticity','E25'],
+     ['Roughly a third of the eukaryotic proteome is disordered or contains long disordered stretches'],
+     ['Disorder allows one region to bind several different partners']],
+  f:[['They catalyse chemical reactions of metabolites','Catalysis needs a precisely folded active site; that is what folded enzymes are for.','E25'],
+     ['Disordered regions are non-functional filler','They are enriched in signalling and regulation, and are strongly conserved in function.'],
+     ['A protein must be folded to be functional','Many function precisely because they are not.']] },
+
+{ mod:'BIO3', topic:'Chemical synthesis versus recombinant expression', aliases:['recombinant','chemical synthesis','solid phase','expression','protein production','non-canonical'],
+  t:[['Recombinant expression gives high yields','F26'],
+     ['Recombinant expression needs no organic solvents','F26'],
+     ['Recombinant expression handles big proteins easily','F26'],
+     ['Chemical synthesis allows non-natural amino acids','J25'],
+     ['Recombinant expression allows longer proteins than chemical synthesis','J25'],
+     ['The error rate of chemical synthesis is higher than that of recombinant expression','J25']],
+  f:[['Recombinant expression makes it easy to incorporate multiple non-canonical amino acids','That is the strength of chemical synthesis; recombinantly it needs genetic code expansion with orthogonal tRNA/synthetase pairs, and only for one or two residues.','F26'],
+     ['Recombinant expression of proteins requires organic solvents','Solvents belong to solid-phase chemical synthesis; cells work in water.','J25'],
+     ['Chemical synthesis is the better route to a 500-residue protein','Stepwise yield collapses with length; recombinant expression is the route to long chains.']] },
+
+{ mod:'BIO3', topic:'Directed evolution and protein design', aliases:['directed evolution','rational design','arnold','library','screening','inverse design','protein design'],
+  t:[['Directed evolution needs no structural or mechanistic knowledge — it diversifies, screens and repeats'],
+     ['It requires a link between genotype and phenotype so the winning sequence can be recovered'],
+     ['Rational design does require structural or mechanistic understanding'],
+     ['Library size is limited by what you can screen, not by what you can build'],
+     ['Destabilisation is a recurring problem, so stabilising mutations are often needed afterwards']],
+  f:[['Directed evolution requires knowing the structure of the protein','It is the method you use when you do not know it.'],
+     ['A library of 20¹⁰ variants can simply be screened','That is 10¹³ sequences; screening throughput is the binding constraint.'],
+     ['Directed evolution explores all possible sequences','It explores a tiny neighbourhood of the starting sequence, which is why it is incremental.']] },
+
+{ mod:'BIO3', topic:'Antibodies and nanobodies', aliases:['antibody','igg','nanobody','cdr','antigen','affinity','binder'],
+  t:[['The antigen-binding site is formed by the CDR loops of the variable domains'],
+     ['An IgG is about 150 kDa and bivalent'],
+     ['A nanobody is a single camelid variable domain, roughly 15 kDa'],
+     ['Being small, nanobodies reach cryptic pockets and enzyme active sites that an IgG cannot'],
+     ['Antibody diversity is generated by recombination and somatic mutation, not by having a gene per antigen']],
+  f:[['Antibody diversity comes from one gene per possible antigen','There are not enough genes; diversity is combinatorial.'],
+     ['Nanobodies bind more weakly because they have a single domain','They routinely reach nanomolar affinity; the trade-off is valency and serum half-life, not intrinsic affinity.'],
+     ['The constant region determines which antigen is bound','The variable region does; the constant region determines the effector function.']] },
+
+{ mod:'BIO3', topic:'Enzymes and catalysis', aliases:['enzyme','catalysis','activation energy','turnover number','kcat','rate enhancement','transition state'],
+  t:[['An enzyme lowers the activation barrier; it does not change the equilibrium'],
+     ['Rate enhancement goes as exp(ΔΔG‡/RT), so a modest drop in the barrier buys an enormous speed-up'],
+     ['Turnover number is how many substrate molecules one enzyme converts per second'],
+     ['A catalyst is not consumed, so the amount needed falls as the time available rises'],
+     ['Enzymes work by stabilising the transition state, not the substrate']],
+  f:[['An enzyme shifts the equilibrium towards the product','It speeds both directions equally; the equilibrium constant is untouched.'],
+     ['An enzyme is consumed in the reaction it catalyses','It is regenerated — that is what makes it a catalyst.'],
+     ['Lowering the barrier by a factor of two doubles the rate','The dependence is exponential: halving a 60 kJ/mol barrier changes the rate by many orders of magnitude.'],
+     ['An enzyme works by binding its substrate as tightly as possible','Too-tight substrate binding is a trap; the transition state is what must be stabilised.']] },
+
+// ============================ BIO4 — viruses, evolution, genome engineering ============================
+{ mod:'BIO4', topic:'Viruses', aliases:['virus','viral','virion','capsid','bacteriophage','phage'],
+  t:[['A virus has no metabolism of its own and must use a host cell to replicate'],
+     ['Viruses are grouped by genome type and replication strategy rather than placed on the tree of life'],
+     ['Bacteriophages hijack a bacterium and reprogram it to make more phages'],
+     ['Viruses are the most numerous biological entities on Earth'],
+     ['A virus genome can be DNA or RNA, single- or double-stranded']],
+  f:[['Viruses are cells','They have no cell machinery of their own; that is the defining difference.'],
+     ['All viruses have DNA genomes','Many are RNA viruses, including the ones that use RNA-dependent RNA polymerase.'],
+     ['Viruses belong to one of the three domains of life','They are not placed in the domains; they are classified by genome and replication strategy.']] },
+
+{ mod:'BIO4', topic:'Lytic and lysogenic cycles', aliases:['lytic','lysogenic','prophage','lysis','temperate phage','integration'],
+  t:[['In the lytic cycle the phage replicates immediately and bursts the cell, releasing many new viruses'],
+     ['In the lysogenic cycle the phage genome integrates and is copied along with the host for generations'],
+     ['A prophage can later switch to the lytic cycle, often when the host is stressed'],
+     ['Lysogeny can carry genes that change the host, including toxin and resistance genes']],
+  f:[['A lysogenic phage kills its host immediately','That is the lytic cycle; lysogeny is the quiet, integrated state.'],
+     ['Integration into the host genome is permanent and irreversible','A prophage can excise and enter the lytic cycle.'],
+     ['Phages always harm their host','Lysogens can gain genes that benefit them, which is one route of horizontal transfer.']] },
+
+{ mod:'BIO4', topic:'Phage display and selection', aliases:['phage display','display','selection','genotype phenotype','panning','biopanning'],
+  t:[['Display links genotype to phenotype: the protein is on the surface and its gene is inside the same particle'],
+     ['After selection the winners are amplified and sequenced, which is how the gene is recovered'],
+     ['Several rounds of binding, washing and amplification enrich the rare good binders'],
+     ['The same principle underlies yeast display and ribosome display']],
+  f:[['Phage display identifies a binder but not the gene that encodes it','Recovering the gene is the entire point of the genotype–phenotype link.'],
+     ['A single round of panning is enough to isolate a good binder','Enrichment is gradual; several rounds are needed.'],
+     ['Display requires knowing the structure of the target','It needs only that the target can be immobilised and washed.']] },
+
+{ mod:'BIO4', topic:'CRISPR', aliases:['crispr','cas9','guide rna','genome editing','pam','knockout'],
+  t:[['In nature CRISPR is a bacterial adaptive immune system against phages'],
+     ['Spacers in the CRISPR array are a record of past infections'],
+     ['Cas9 is targeted by a guide RNA and needs a PAM adjacent to the target site'],
+     ['It makes a double-strand break; the cell’s own repair then creates the edit'],
+     ['Repair by non-homologous end joining is error-prone and is used to knock genes out']],
+  f:[['CRISPR evolved as a genome-editing tool','It evolved as phage defence; editing is our repurposing of it.'],
+     ['Cas9 finds its target by protein–DNA recognition alone','The guide RNA supplies the specificity; the protein supplies the cutting.'],
+     ['CRISPR can target any sequence without constraint','A PAM must be present next to the target.'],
+     ['Cas9 writes in the new sequence itself','It only cuts; the host repair machinery determines the outcome.']] },
+
+{ mod:'BIO4', topic:'Gene drives', aliases:['gene drive','drive','super-mendelian','inheritance','mosquito'],
+  t:[['A gene drive copies itself onto the homologous chromosome, so it is inherited by far more than half the offspring'],
+     ['It can spread a trait through a wild population in relatively few generations'],
+     ['The proposed uses include suppressing malaria-carrying mosquitoes'],
+     ['Resistance alleles can arise and stop a drive spreading']],
+  f:[['A gene drive follows normal Mendelian inheritance','Its whole point is super-Mendelian inheritance, well above 50 %.'],
+     ['A gene drive can be recalled once released','Containment is the central worry: release is effectively irreversible.'],
+     ['Gene drives work in any organism','They need sexual reproduction and short generations to spread.']] },
+
+{ mod:'BIO4', topic:'De-extinction', aliases:['de-extinction','extinct','mammoth','resurrect','surrogate','cloning'],
+  t:[['You need a reconstructed genome','J25'],
+     ['You need an egg cell of a closely related animal','J25'],
+     ['You need a closely related animal to carry the embryo','J25'],
+     ['DNA sequence alone is not enough: the egg supplies the cellular machinery'],
+     ['What you get is a close relative edited towards the extinct species, not the original animal']],
+  f:[['You need complete fossils of the extinct animal','You need genome information, an egg and a surrogate — not complete fossils.','J25'],
+     ['A reconstructed genome is sufficient by itself','DNA is inert without a cell to run it.'],
+     ['De-extinction recreates the extinct species exactly','It produces an edited relative; the behaviour, microbiome and ecology are not recovered.']] },
+
+{ mod:'BIO4', topic:'Randomness of mutation', aliases:['luria','delbruck','fluctuation test','random mutation','pre-existing','adaptive mutation'],
+  t:[['The Luria–Delbrück experiment showed that resistant mutants arise before the challenge, not because of it'],
+     ['The evidence was the variance between parallel cultures: a few jackpot cultures, many with none'],
+     ['Selection reveals pre-existing variation rather than creating it'],
+     ['This is a statistical argument, not a microscopic observation of mutation']],
+  f:[['Bacteria mutate in response to the antibiotic they meet','Luria and Delbrück ruled this out; the mutations pre-exist.'],
+     ['The experiment counted mutations directly under a microscope','It inferred them from the distribution of colony counts across parallel cultures.'],
+     ['If mutations were random, all parallel cultures would give similar counts','That is the prediction for induced mutation; randomness predicts the wide, jackpot-tailed distribution actually seen.']] },
+
+{ mod:'BIO4', topic:'Horizontal gene transfer', aliases:['horizontal gene transfer','hgt','conjugation','transformation','transduction','plasmid','mobile element'],
+  t:[['Transformation is uptake of naked DNA from the surroundings'],
+     ['Conjugation is transfer through direct cell-to-cell contact, usually of a plasmid'],
+     ['Transduction is transfer carried by a bacteriophage'],
+     ['Horizontal transfer moves genes between unrelated lineages, which is why a bacterial family tree is really a network'],
+     ['It is the main route by which antibiotic resistance spreads']],
+  f:[['Bacteria can only inherit genes from their parent cell','Horizontal transfer is routine and is why resistance spreads so fast.'],
+     ['Conjugation requires a virus','It requires cell contact; transduction is the virus-mediated route.'],
+     ['Horizontally transferred genes are always harmful to the recipient','They often confer an advantage — resistance, new metabolism, virulence.']] },
+
+{ mod:'BIO4', topic:'Adaptive laboratory evolution', aliases:['adaptive laboratory evolution','ale','lenski','serial passage','selection pressure'],
+  t:[['It can increase temperature tolerance','E25'],
+     ['It can change the preferred nutrient source','E25'],
+     ['It can increase the expression level of a gene','E25'],
+     ['It selects on whole-organism fitness from random mutations under a sustained pressure'],
+     ['It needs no knowledge of which genes are responsible']],
+  f:[['It can expand the genetic code of an organism','Code expansion needs engineered orthogonal tRNA/synthetase pairs; random mutation and selection cannot get there.','E25'],
+     ['It produces a designed, predictable change','The changes are whatever random variation offers; the outcome is often a surprise.'],
+     ['It works in a single generation','It needs hundreds to thousands of generations.']] },
+
+{ mod:'BIO4', topic:'Genetic engineering versus breeding', aliases:['breeding','genetic engineering','gmo','targeted','mutagenesis','selective breeding'],
+  t:[['Breeding relies on random changes','P18'],
+     ['Genetic engineering enables control over the changes made','P18'],
+     ['Breeding sometimes uses mutagens or radiation to generate variation','P18'],
+     ['Breeding moves thousands of unknown genes along with the trait you want'],
+     ['Genetic engineering changes a defined sequence at a defined place']],
+  f:[['Breeding always leads to more targeted changes in phenotype than genetic engineering','It is the other way round: engineering is targeted, breeding selects among random variation.','P18'],
+     ['Breeding never involves DNA damage','Mutation breeding deliberately uses radiation and chemical mutagens.'],
+     ['Genetic engineering introduces changes that could never arise naturally','Many edits are indistinguishable from natural variants; what differs is precision and speed.']] },
+
+// ============================ BIO5 — microbial ecology and the environment ============================
+{ mod:'BIO5', topic:'Microbial growth', aliases:['growth curve','exponential','lag phase','stationary','generation time','doubling','batch culture'],
+  t:[['A batch culture passes through lag, exponential, stationary and death phases'],
+     ['In the exponential phase N = N₀·e^{µt}, with µ = ln2 / generation time'],
+     ['Growth stops when a nutrient runs out or waste accumulates, not because of packing'],
+     ['Liquid cultures top out around 10⁸–10⁹ cells per ml']],
+  f:[['Cells grow exponentially until they run out of physical space','They stop on nutrients, oxygen or waste long before packing matters — at 10⁹ cells/ml they occupy about 0.1 % of the volume.'],
+     ['The lag phase is a period of no metabolic activity','The cells are very active, retooling for the new medium; they are just not yet dividing.'],
+     ['Generation time and growth rate are the same thing','They are reciprocal: µ = ln2/g.']] },
+
+{ mod:'BIO5', topic:'Biofilms', aliases:['biofilm','planktonic','matrix','eps','attached','sessile'],
+  t:[['A biofilm is cells attached to a surface and embedded in a self-produced matrix'],
+     ['Gradients of oxygen and nutrients form across the depth, so cells in one biofilm live in different micro-environments'],
+     ['Slow-growing cells deep in a biofilm tolerate antibiotics that kill the same strain in a shaken flask'],
+     ['Biofilms are hotspots for horizontal gene transfer'],
+     ['Most bacteria in nature live attached, not planktonic']],
+  f:[['Biofilm cells are genetically resistant to antibiotics','Tolerance here is physiological — slow growth, poor penetration, gradients — not necessarily a resistance gene.'],
+     ['A biofilm is a uniform layer of identical cells','It is strongly heterogeneous; that heterogeneity is the point.'],
+     ['Most bacteria in nature are free-swimming','The great majority live in attached communities.']] },
+
+{ mod:'BIO5', topic:'Counting and culturing microbes', aliases:['plate count','great plate count anomaly','culturable','unculturable','viable count','microscope count'],
+  t:[['Microscope counts far exceed colony counts — the great plate count anomaly'],
+     ['Only a small fraction of environmental microbes grow on standard media'],
+     ['Sequencing-based surveys sidestep the need to culture'],
+     ['Being unculturable usually means we have not guessed the right conditions, not that the cell is dead']],
+  f:[['Cells that fail to grow on a plate are dead','Most are alive but need conditions we have not reproduced.'],
+     ['Plate counts give a good estimate of how many microbes are in a soil sample','They undercount by orders of magnitude.'],
+     ['Sequencing surveys tell you which organisms are active','They tell you what DNA is present; activity needs RNA or other measurements.']] },
+
+{ mod:'BIO5', topic:'Phylogeny and the domains of life', aliases:['16s','rrna','phylogeny','domains','archaea','bacteria','eukarya','tree of life','molecular clock'],
+  t:[['The three domains are Bacteria, Archaea and Eukarya'],
+     ['16S rRNA is used as a molecular chronometer because it is present in all organisms and changes slowly'],
+     ['Conserved and variable regions within the same gene let it resolve both deep and shallow relationships'],
+     ['Archaea are distinct from bacteria despite both being prokaryotic']],
+  f:[['The three domains are Prokaryotes, Eukaryotes and Viruses','The domains are Bacteria, Archaea and Eukarya. "Prokaryote" is a description, not a domain, and viruses are not included.'],
+     ['16S rRNA is useful because it evolves quickly','It is useful because it is universal and slow; the slowly changing regions anchor deep branches.'],
+     ['Archaea are a kind of bacteria','They are a separate domain, closer to eukaryotes in several respects.']] },
+
+{ mod:'BIO5', topic:'Anaerobic respiration', aliases:['anaerobic','electron acceptor','nitrate','sulfate','methanogen','fermentation','respiration'],
+  t:[['SO₄²⁻ can be the terminal electron acceptor','J25'],
+     ['NO₃⁻ can be the terminal electron acceptor','J25'],
+     ['CO₂ can be the terminal electron acceptor, giving methane in methanogens','J25'],
+     ['Anaerobic respiration yields less energy per glucose than aerobic respiration'],
+     ['Fe³⁺ is another common acceptor in anoxic sediments']],
+  f:[['H₂ can be the terminal electron acceptor','H₂ is already reduced — it is an electron DONOR, not an acceptor.','J25'],
+     ['Anaerobic respiration and fermentation are the same thing','Fermentation uses an internal organic acceptor and no electron transport chain.'],
+     ['Without oxygen a cell gets no energy from glucose','It gets less, not none.']] },
+
+{ mod:'BIO5', topic:'Antibiotic resistance', aliases:['antibiotic','resistance','mrsa','efflux','resistome','one health'],
+  t:[['Resistance mechanisms include enzymatic degradation, target modification, reduced uptake and efflux pumps'],
+     ['Resistance genes move between unrelated bacteria on plasmids, transposons and integrons'],
+     ['Any environment with selection and high cell density acts as a reservoir: farms, sewage, hospitals, the gut'],
+     ['Resistance pre-exists the clinical use of an antibiotic; use selects for it']],
+  f:[['Resistance appears because bacteria are exposed to the antibiotic','Exposure selects pre-existing variants; it does not induce them.'],
+     ['Finishing a course of antibiotics is irrelevant to resistance','Sub-inhibitory exposure is precisely the regime that selects resistant variants.'],
+     ['Resistance stays in the lineage that evolved it','Horizontal transfer moves it across species.']] },
+
+{ mod:'BIO5', topic:'Life shaping the Earth', aliases:['oxygen','atmosphere','chalk','coal','great oxidation','geology','earth'],
+  t:[['Chalk cliffs are made of coccolith calcium carbonate shells','P18'],
+     ['Atmospheric oxygen is the product of photosynthesis','P18'],
+     ['Coal deposits are buried plant carbon','P18'],
+     ['The Great Oxidation Event transformed the planet’s chemistry and killed much of what lived before it']],
+  f:[['The basaltic rocks of Hawaii were shaped by life','Basalt is volcanic — this is the odd one out.','P18'],
+     ['Earth’s atmosphere has always contained oxygen','It was anoxic for about half of Earth’s history.'],
+     ['Life adapts to the planet but does not change it','Life changed the atmosphere, the oceans and the rocks.']] },
+
+{ mod:'BIO5', topic:'Microbes and climate', aliases:['methane','greenhouse','carbon','climate','ocean acidification','fertilisation','bioremediation'],
+  t:[['Methane is a far more potent greenhouse gas per molecule than CO₂, though it is shorter-lived'],
+     ['Methanogens produce methane by using CO₂ as an electron acceptor'],
+     ['A more acidic ocean dissolves carbonate and takes up less CO₂'],
+     ['Microbes can degrade hydrocarbons and other pollutants, which is the basis of bioremediation'],
+     ['Ocean iron fertilisation has given unreliable and hard-to-verify carbon storage']],
+  f:[['CO₂ is a more potent greenhouse gas per molecule than methane','Per molecule methane is much stronger; CO₂ dominates because there is far more of it and it lasts longer.'],
+     ['Adding nutrients to the ocean reliably locks carbon away','Blooms mostly recycle in the surface; little reaches the deep ocean, and verification is hard.'],
+     ['Bioremediation works on any contaminant','Heavy metals cannot be degraded, only moved or immobilised.']] },
+
+{ mod:'BIO5', topic:'Biodiversity and extinction', aliases:['biodiversity','extinction','background rate','conservation','leakage','shannon'],
+  t:[['Current extinction rates are far above the background rate inferred from the fossil record'],
+     ['Protecting land in one place can displace clearance elsewhere — biodiversity leakage'],
+     ['Functional redundancy means an ecosystem can lose species before losing function, up to a point'],
+     ['Shannon diversity combines how many species there are with how evenly they are distributed']],
+  f:[['Extinction is a modern phenomenon with no natural background rate','There is a background rate; the issue is that we are far above it.'],
+     ['Species richness alone measures diversity well','Evenness matters too — one dominant species plus nine rare ones is not the same as ten equal ones.'],
+     ['Protecting an area always produces a net global gain','Leakage can move the damage rather than prevent it.']] },
+
+// ============================ BIO6 — machine learning in bioengineering ============================
+{ mod:'BIO6', topic:'Kinds of machine learning', aliases:['supervised','unsupervised','reinforcement','clustering','labels','regression','classification'],
+  t:[['Supervised learning needs labelled examples and learns a mapping from input to label'],
+     ['Unsupervised learning has no labels and looks for structure, for example by clustering'],
+     ['Reinforcement learning learns from a reward signal obtained by acting'],
+     ['Which one applies is decided by the data you have, not by the algorithm you prefer']],
+  f:[['Unsupervised learning uses labelled data','Having no labels is what makes it unsupervised.'],
+     ['Reinforcement learning is clustering on unlabelled data','It learns from rewards through interaction; clustering is unsupervised.'],
+     ['Supervised learning discovers the labels for you','It requires them as input.']] },
+
+{ mod:'BIO6', topic:'Overfitting and evaluation', aliases:['overfitting','validation','test set','generalisation','cross-validation','leakage','holdout'],
+  t:[['A model that performs far better on training data than on fresh data is overfitting'],
+     ['It is fitting noise and idiosyncrasies that do not generalise'],
+     ['For proteins, the test set must be dissimilar to the training set, or homology inflates the score'],
+     ['More parameters make overfitting easier, which is why held-out evaluation matters']],
+  f:[['A model with perfect training accuracy is a good model','Perfect training accuracy is a warning sign, not a result.'],
+     ['A random train/test split is fine for protein data','Homologues straddling the split leak information and inflate the apparent performance.'],
+     ['Overfitting is fixed by collecting more features','More features usually makes it worse; more data or more regularisation helps.']] },
+
+{ mod:'BIO6', topic:'Neural networks and representations', aliases:['neural network','autoencoder','latent','embedding','one-hot','transfer learning','attention','transformer'],
+  t:[['An autoencoder compresses its input to a latent representation and reconstructs it'],
+     ['Attention lets a model weigh distant parts of a sequence against each other, which is what transformers are built on'],
+     ['Amino acids are usually fed in as one-hot vectors or as learned embeddings'],
+     ['Transfer learning starts from a model pretrained on many unlabelled sequences, which helps when labelled data are scarce']],
+  f:[['An autoencoder needs labelled data','It reconstructs its own input, so it is unsupervised.'],
+     ['Attention is a way of reducing the number of parameters','It is a way of letting any position influence any other; parameter count is a separate matter.'],
+     ['A one-hot encoding implies an ordering of the amino acids','It deliberately does not — that is why it is preferred to numbering them 1 to 20.']] },
+
+{ mod:'BIO6', topic:'Prediction, design and biosecurity', aliases:['alphafold','structure prediction','generative','inverse folding','dual use','biosecurity','screening'],
+  t:[['Structure prediction goes from sequence to structure; design goes the other way, from a wanted structure to a sequence'],
+     ['Accurate structure prediction removed the experimental bottleneck for a large class of problems'],
+     ['Generative models can propose sequences unlike anything in the training set'],
+     ['The same tools that design a useful binder could design a harmful one — the dual-use problem'],
+     ['DNA synthesis companies screen orders against sequences of concern']],
+  f:[['Structure prediction and protein design are the same problem','They are inverses of each other, and design is the harder direction.'],
+     ['A predicted structure is as reliable as an experimental one','Confidence varies; disordered regions and novel folds remain hard.'],
+     ['Biosecurity concerns are addressed entirely by screening DNA orders','Screening is one layer; model access, publication norms and benchtop synthesisers are others.']] },
+];
+
 // BIO1 — likely exam questions, answers, and why the usual distractors are wrong.
 // Built from the BIO1 slides + speaker notes, the exercise set with solutions,
 // the official "List of possible exam problems from BIO1" and Kompendium_BIO1.
@@ -3668,6 +4172,84 @@ ca. 34000"></textarea>
     if (out && LAST_ASSIST.html) { out.innerHTML = LAST_ASSIST.html; ASSIST_REFS = LAST_ASSIST.refs || []; }
   });
 
+// ===== true/false claim tables =====
+const STOPW = ['that','this','with','from','does','have','been','they','their','than','which','when','into','more','most','also','such','some','very','only','your','what','about','there','these','those','them','other','across','through'];
+// numbers are kept whatever their length: "25 °C" versus "4 °C" is exactly the distinction that matters
+const claimTokens = t => [...new Set(String(t).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/)
+  .filter(w => w && (/^\d/.test(w) || (w.length > 3 && !STOPW.includes(w)))))];
+// ions ↔ ionic, scales ↔ scaling: a shared four-letter opening counts as the same word
+const sameWord = (a, b) => { if (a === b) return true; let i = 0; const m = Math.min(a.length, b.length);
+  while (i < m && a[i] === b[i]) i++; return i >= 4 && i / Math.max(a.length, b.length) >= 0.6; };
+const NEG = /\b(not|no|never|cannot|non|without|un|in)?(polar|soluble|stable|valid|possible|required)\b/;
+// Markers that flip the meaning of an otherwise identical sentence. If two statements disagree on
+// any of these, they are opposites, not the same claim — and word overlap must not be trusted.
+const POLARITY = [
+  /\bnot\b|\bno\b|\bnever\b|\bcannot\b|\bcan't\b|\bwithout\b|\bnone\b/,
+  /\bnon-?polar\b/, /\binverse(ly)?\b|\b1\/[a-z]\b/, /\bdecreas|\bfalls?\b|\blower|\bsmaller|\bless\b/,
+  /\bincreas|\brises?\b|\bhigher|\blarger|\bgreater|\bmore\b/, /\bsquare|\bsquared|\bquadratic/,
+  /\blinear(ly)?\b|\bproportional to the (?!square)/, /\bfourth power|\bd\^?4\b/, /\balways\b|\bevery\b|\ball\b/,
+  /\b(low|slow|slowly|poor|poorly|weak|weakly|barrier|hardly|rarely|limited)\b/,
+  /\b(high|highly|fast|rapid|rapidly|freely|easily|readily|strong|strongly|efficient)\b/,
+];
+function polaritySignature(t) {
+  const s = String(t).toLowerCase();
+  return POLARITY.map(rx => rx.test(s) ? 1 : 0).join('');
+}
+// Two numbers, because they answer different questions: containment ("is this option essentially
+// that claim, possibly shortened?") and overlap ("are these the same sentence?"). Containment alone
+// lets a four-word claim score 1.0 against a long option that happens to contain those four words,
+// which once beat an exact match.
+function claimMatch(a, b) {
+  const A = claimTokens(a), B = claimTokens(b);
+  if (!A.length || !B.length) return { cont: 0, jac: 0 };
+  const inA = A.filter(x => B.some(y => sameWord(x, y))).length;
+  const inB = B.filter(y => A.some(x => sameWord(x, y))).length;
+  const inter = Math.min(inA, inB);
+  return { cont: Math.min(1, inter / Math.min(A.length, B.length)), jac: inter / Math.max(A.length, B.length) };
+}
+function claimSimilarity(a, b) { return claimMatch(a, b).cont; }
+function findClaimTopics(qText, options) {
+  const q = ' ' + String(qText).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ';
+  const o = ' ' + options.join(' ').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ';
+  const scored = CLAIMS.map(c => {
+    let s = 0;
+    [c.topic.toLowerCase(), ...c.aliases].forEach(a => {
+      const pat = ' ' + a.toLowerCase() + ' ';
+      if (q.includes(pat)) s += 2 * a.length;
+      else if (o.includes(pat)) s += a.length;
+    });
+    // an option that is almost word for word one of the stored claims is the strongest signal there is
+    options.forEach(opt => {
+      c.t.forEach(x => { if (claimSimilarity(opt, x[0]) > 0.7) s += 40; });
+      c.f.forEach(x => { if (claimSimilarity(opt, x[0]) > 0.7) s += 40; });
+    });
+    return { c, s };
+  }).filter(x => x.s >= 8).sort((a, b) => b.s - a.s);
+  return scored.slice(0, 2).map(x => x.c);
+}
+function labelOption(opt, topics) {
+  const cands = [];
+  topics.forEach(c => {
+    c.t.forEach(x => { const m = claimMatch(opt, x[0]); cands.push({ verdict: 'true', claim: x[0], why: '', src: x[1], topic: c.topic, s: m.cont, jac: m.jac }); });
+    c.f.forEach(x => { const m = claimMatch(opt, x[0]); cands.push({ verdict: 'false', claim: x[0], why: x[1], src: x[2], topic: c.topic, s: m.cont, jac: m.jac }); });
+  });
+  // among near-equal containment, the sentence that matches most completely wins
+  cands.sort((a, b) => (Math.abs(b.s - a.s) > 0.1 ? b.s - a.s : b.jac - a.jac));
+  if (!cands.length || cands[0].s < 0.62) return null;
+  // Same words, opposite meaning: "a good solvent" versus "a NON-POLAR solvent". Prefer the claim
+  // whose polarity matches the option; only if none does do we refuse to call it.
+  const sig = polaritySignature(opt);
+  const aligned = cands.filter(c => c.s >= 0.62 && polaritySignature(c.claim) === sig)
+    .sort((a, b) => (Math.abs(b.s - a.s) > 0.1 ? b.s - a.s : b.jac - a.jac));
+  const nearT = cands.find(c => c.verdict === 'true'), nearF = cands.find(c => c.verdict === 'false');
+  if (!aligned.length) return { unsure: true, claim: cands[0].claim, topic: cands[0].topic, nearT, nearF };
+  const best = aligned[0];
+  // A true and a false claim matching about equally means the wording cannot separate them.
+  const rival = aligned.find(c => c.verdict !== best.verdict);
+  if (rival && rival.s > best.s - 0.12 && rival.jac > best.jac - 0.12) return { unsure: true, claim: best.claim, topic: best.topic, nearT, nearF };
+  return best;
+}
+
 function runAssistant() {
   const text = document.getElementById('qa').value.trim();
   const out = document.getElementById('qaout');
@@ -3715,6 +4297,40 @@ function runAssistant() {
       <div style="font-size:16px;margin:4px 0">Marked answer: <b>${esc(q.o[q.ans])}</b></div>
       ${q.ex ? `<div class="expl" style="margin-top:6px">${esc(q.ex)}</div>` : ''}
       <div class="note warn" style="margin-top:8px">This is the answer recorded on that paper. If your version has different numbers, trust the calculation below instead — and two recorded answers in these papers disagree with the course's own arithmetic (see Exam tips).</div></div>`;
+  }
+
+  // ---- true/false claim table for "which statement about X is true / incorrect" ----
+  const tfAsk = /\b(true|correct|incorrect|false|wrong|not true|applies|holds)\b/i.test(questionBody(text))
+    && /\b(which|what|statement|following)\b/i.test(questionBody(text));
+  const topics = options.length >= 2 ? findClaimTopics(questionBody(text), options) : [];
+  let labelled = [];
+  if (topics.length) {
+    // Verdicts are offered ONLY for genuine true/false questions. On "which is the key idea of X"
+    // the unmarked options are often true statements too, so labelling them would mislead.
+    labelled = tfAsk ? options.map((o, i) => ({ i, text: o, hit: labelOption(o, topics) })) : [];
+    const known = labelled.filter(x => x.hit && !x.hit.unsure);
+    if (known.length) {
+      h += `<div class="card verdict"><div class="lbl">Your options against the course\u2019s own statements</div>
+        <table style="margin-top:6px"><tbody>${labelled.map(r => `<tr>
+          <td style="width:8%"><b>${'abcdefgh'[r.i]})</b></td>
+          <td style="width:52%">${esc(r.text)}</td>
+          <td>${r.hit && r.hit.unsure
+            ? `<span style="color:#d7a93b">too close to call</span><div style="color:var(--fg2);font-size:13px;margin-top:2px">Your wording sits between two statements in the table — compare them yourself:${r.hit.nearT ? `<div><span class="ok">true:</span> ${esc(r.hit.nearT.claim)}</div>` : ''}${r.hit.nearF ? `<div><span class="no">false:</span> ${esc(r.hit.nearF.claim)}</div>` : ''}</div>`
+            : r.hit
+            ? (r.hit.verdict === 'true'
+                ? `<span class="ok">TRUE</span>${r.hit.src ? ` <span class="pill">${esc(r.hit.src)}</span>` : ''}`
+                : `<span class="no">FALSE</span>${r.hit.src ? ` <span class="pill">${esc(r.hit.src)}</span>` : ''}<div style="color:var(--fg2);font-size:13px;margin-top:2px">${esc(r.hit.why)}</div>`)
+            : '<span style="color:var(--fg3)">not in the table — judge it yourself</span>'}</td></tr>`).join('')}</tbody></table>
+        <div class="note warn" style="margin-top:8px">A verdict here means the statement matches one held in the claim table for <b>${topics.map(t => esc(t.topic)).join(' / ')}</b>. Statements marked with a paper id come from that paper\u2019s own options and are settled by its answer key. Everything else comes from the slides and exercises — read the table below and check the wording matches yours.</div></div>`;
+    }
+    h += `<h2>Everything the course says about ${topics.map(t => esc(t.topic)).join(' and ')}</h2>`;
+    topics.forEach(c => {
+      h += `<div class="card"><div class="t"><b>${esc(c.topic)}</b> <span class="pill ${modClass(c.mod)}">${c.mod}</span></div>
+        <div class="grid g2" style="margin-top:8px">
+          <div><div class="lbl ok">TRUE — these are safe to pick</div><ul class="claims">${c.t.map(x => `<li>${esc(x[0])}${x[1] ? ` <span class="pill">${esc(x[1])}</span>` : ''}</li>`).join('')}</ul></div>
+          <div><div class="lbl no">FALSE — and why</div><ul class="claims">${c.f.map(x => `<li>${esc(x[0])}${x[2] ? ` <span class="pill">${esc(x[2])}</span>` : ''}<div style="color:var(--fg2);font-size:13px">${esc(x[1])}</div></li>`).join('')}</ul></div>
+        </div></div>`;
+    });
   }
 
   // ---- support each option with the Q&A corpus (for questions with no calculation) ----
@@ -3931,6 +4547,26 @@ function renderSlides(anchorN) {
 
 // ---------- Q&A corpus ----------
 let qaFilter = 'all';
+page('claims', 'True / false', () => {
+  let h = `<h1>True / false tables</h1>
+  <p class="lead">For every topic the course could ask "which statement is true (or incorrect) about X", the statements that are
+  <span class="ok">true</span> and the plausible ones that are <span class="no">false</span>, each with the reason it fails.
+  ${CLAIMS.length} topics, ${CLAIMS.reduce((a, c) => a + c.t.length, 0)} true and ${CLAIMS.reduce((a, c) => a + c.f.length, 0)} false statements.
+  A tag such as <span class="pill">F26</span> means that statement is one of that paper's own options, so its truth is settled by the answer key.</p>
+  <div class="toc">${['BIO1','BIO2','BIO3','BIO4','BIO5','BIO6'].map(m => `<a href="#cl-${m}">${m}</a>`).join('')}</div>`;
+  ['BIO1','BIO2','BIO3','BIO4','BIO5','BIO6'].forEach(m => {
+    h += `<h2 id="cl-${m}">${m}</h2>`;
+    CLAIMS.filter(c => c.mod === m).forEach((c, i) => {
+      h += `<div class="card" id="claim-${m}-${i}"><div class="t"><b>${esc(c.topic)}</b></div>
+        <div class="grid g2" style="margin-top:8px">
+          <div><div class="lbl ok">TRUE</div><ul class="claims">${c.t.map(x => `<li>${esc(x[0])}${x[1] ? ` <span class="pill">${esc(x[1])}</span>` : ''}</li>`).join('')}</ul></div>
+          <div><div class="lbl no">FALSE — and why</div><ul class="claims">${c.f.map(x => `<li>${esc(x[0])}${x[2] ? ` <span class="pill">${esc(x[2])}</span>` : ''}<div style="color:var(--fg2);font-size:13px">${esc(x[1])}</div></li>`).join('')}</ul></div>
+        </div></div>`;
+    });
+  });
+  return h;
+});
+
 page('qa', 'Q&A bank', () => {
   const mods = ['all', 'BIO1', 'BIO2', 'BIO3', 'BIO4', 'BIO5', 'BIO6'];
   const list = QA.map((e, i) => ({ e, i })).filter(x => qaFilter === 'all' || x.e.m === qaFilter);
@@ -4021,6 +4657,10 @@ CONSTANTS.forEach(c => idx('ref', null, c[0] + ' = ' + c[2], c[1] + ' ' + c[3], 
 FACTS.forEach(f => idx('ref', null, f[0], f[1], 'number'));
 AATABLE.forEach(a => idx('ref', null, a[2] + ' (' + a[0] + '/' + a[1] + ')', 'MW ' + a[3] + ' g/mol · ' + a[4] + ' · HP ' + a[5] + ' · ' + a[6] + ' codons', 'amino acid'));
 EXAMTIPS.forEach(t => idx('home', null, 'Exam tactics: ' + t[0], t[1], 'tips'));
+['BIO1','BIO2','BIO3','BIO4','BIO5','BIO6'].forEach(m => CLAIMS.filter(c => c.mod === m).forEach((c, i) =>
+  INDEX.push({ page: 'claims', anchor: 'claim-' + m + '-' + i, title: 'True / false: ' + c.topic,
+    raw: c.t.map(x => x[0]).join(' · ') + ' · FALSE: ' + c.f.map(x => x[0] + ' — ' + x[1]).join(' · ') + ' · ' + c.aliases.join(' '),
+    tag: c.mod })));
 QA.forEach((e, i) => INDEX.push({ page: 'qa', anchor: 'qa-' + i, title: e.q, raw: e.a + (e.x ? ' · ' + e.x : ''), tag: e.m || 'Q&A', qa: e, qi: i, weight: e.src === 'recipe' ? 0.82 : 1 }));
 Object.entries(SLIDES).forEach(([m, ps]) => ps.forEach(p => {
   if (!p.t || p.t.length < 25) return;

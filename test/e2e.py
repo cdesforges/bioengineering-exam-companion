@@ -304,6 +304,28 @@ with sync_playwright() as p:
     o2 = pg.inner_text("#qaout")
     ck("reworded version still computes its own numbers", "20^7" in o2.replace(" ", "") or "7" in o2, o2[:200].replace("\n", " | "))
 
+    # --- true/false claim tables ---
+    pg.click('#nav button[data-go="claims"]'); pg.wait_for_timeout(500)
+    ck("the true/false page renders every topic", pg.locator('#main .card').count() >= 40, f"{pg.locator('#main .card').count()} topic cards")
+    body = pg.inner_text("#main")
+    ck("it shows both columns", "TRUE" in body and "FALSE" in body, body[:120].replace("\n", " | "))
+    pg.click('#nav button[data-go="assist"]'); pg.wait_for_selector("#qa")
+    pg.fill("#qa", "Which of these statements about water is false?\nWater is a good solvent for ions.\nWater reaches its greatest density at 25 degrees C.\nWater has a low permeability across lipid bilayers.\nWater drives protein folding through the hydrophobic effect.")
+    pg.click("#qarun"); pg.wait_for_timeout(1600)
+    o = pg.inner_text("#qaout")
+    ck("a true/false question gets the claim table", "own statements" in o.lower(), o[:150].replace("\n", " | "))
+    ck("the false option is called out with its reason", "FALSE" in o and "4 °C" in o, o[:300].replace("\n", " | "))
+    ck("an option it cannot separate is not guessed at", "too close to call" not in o or "compare them yourself" in o, "")
+    pg.fill("#qa", "Which statement about CRISPR is correct?\nCRISPR evolved as a genome-editing tool.\nCas9 needs a PAM next to the target site.\nCas9 writes in the new sequence itself.\nCRISPR can target any sequence without constraint.")
+    pg.click("#qarun"); pg.wait_for_timeout(1600)
+    o = pg.inner_text("#qaout")
+    ck("it works on topics with no past-exam question", "PAM" in o and "TRUE" in o, o[:220].replace("\n", " | "))
+    # a question that is NOT true/false must not get per-option verdicts
+    pg.fill("#qa", "What is the key idea of all protein display technologies?\nLinking genotype to phenotype.\nIncreasing expression yield.\nRemoving the need for screening.\nStabilising the protein.")
+    pg.click("#qarun"); pg.wait_for_timeout(1600)
+    o = pg.inner_text("#qaout")
+    ck("a non-true/false question gets no per-option verdicts", "own statements" not in o.lower(), o[:200].replace("\n", " | "))
+
     # --- clicking a slide lands ON that slide, not at the top of the deck ---
     pg.click('#nav button[data-go="assist"]'); pg.wait_for_selector("#qa")
     pg.fill("#qa", "Why does diffusion limit how big a cell can be?")

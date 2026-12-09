@@ -188,6 +188,84 @@ ca. 34000"></textarea>
     if (out && LAST_ASSIST.html) { out.innerHTML = LAST_ASSIST.html; ASSIST_REFS = LAST_ASSIST.refs || []; }
   });
 
+// ===== true/false claim tables =====
+const STOPW = ['that','this','with','from','does','have','been','they','their','than','which','when','into','more','most','also','such','some','very','only','your','what','about','there','these','those','them','other','across','through'];
+// numbers are kept whatever their length: "25 °C" versus "4 °C" is exactly the distinction that matters
+const claimTokens = t => [...new Set(String(t).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/)
+  .filter(w => w && (/^\d/.test(w) || (w.length > 3 && !STOPW.includes(w)))))];
+// ions ↔ ionic, scales ↔ scaling: a shared four-letter opening counts as the same word
+const sameWord = (a, b) => { if (a === b) return true; let i = 0; const m = Math.min(a.length, b.length);
+  while (i < m && a[i] === b[i]) i++; return i >= 4 && i / Math.max(a.length, b.length) >= 0.6; };
+const NEG = /\b(not|no|never|cannot|non|without|un|in)?(polar|soluble|stable|valid|possible|required)\b/;
+// Markers that flip the meaning of an otherwise identical sentence. If two statements disagree on
+// any of these, they are opposites, not the same claim — and word overlap must not be trusted.
+const POLARITY = [
+  /\bnot\b|\bno\b|\bnever\b|\bcannot\b|\bcan't\b|\bwithout\b|\bnone\b/,
+  /\bnon-?polar\b/, /\binverse(ly)?\b|\b1\/[a-z]\b/, /\bdecreas|\bfalls?\b|\blower|\bsmaller|\bless\b/,
+  /\bincreas|\brises?\b|\bhigher|\blarger|\bgreater|\bmore\b/, /\bsquare|\bsquared|\bquadratic/,
+  /\blinear(ly)?\b|\bproportional to the (?!square)/, /\bfourth power|\bd\^?4\b/, /\balways\b|\bevery\b|\ball\b/,
+  /\b(low|slow|slowly|poor|poorly|weak|weakly|barrier|hardly|rarely|limited)\b/,
+  /\b(high|highly|fast|rapid|rapidly|freely|easily|readily|strong|strongly|efficient)\b/,
+];
+function polaritySignature(t) {
+  const s = String(t).toLowerCase();
+  return POLARITY.map(rx => rx.test(s) ? 1 : 0).join('');
+}
+// Two numbers, because they answer different questions: containment ("is this option essentially
+// that claim, possibly shortened?") and overlap ("are these the same sentence?"). Containment alone
+// lets a four-word claim score 1.0 against a long option that happens to contain those four words,
+// which once beat an exact match.
+function claimMatch(a, b) {
+  const A = claimTokens(a), B = claimTokens(b);
+  if (!A.length || !B.length) return { cont: 0, jac: 0 };
+  const inA = A.filter(x => B.some(y => sameWord(x, y))).length;
+  const inB = B.filter(y => A.some(x => sameWord(x, y))).length;
+  const inter = Math.min(inA, inB);
+  return { cont: Math.min(1, inter / Math.min(A.length, B.length)), jac: inter / Math.max(A.length, B.length) };
+}
+function claimSimilarity(a, b) { return claimMatch(a, b).cont; }
+function findClaimTopics(qText, options) {
+  const q = ' ' + String(qText).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ';
+  const o = ' ' + options.join(' ').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ';
+  const scored = CLAIMS.map(c => {
+    let s = 0;
+    [c.topic.toLowerCase(), ...c.aliases].forEach(a => {
+      const pat = ' ' + a.toLowerCase() + ' ';
+      if (q.includes(pat)) s += 2 * a.length;
+      else if (o.includes(pat)) s += a.length;
+    });
+    // an option that is almost word for word one of the stored claims is the strongest signal there is
+    options.forEach(opt => {
+      c.t.forEach(x => { if (claimSimilarity(opt, x[0]) > 0.7) s += 40; });
+      c.f.forEach(x => { if (claimSimilarity(opt, x[0]) > 0.7) s += 40; });
+    });
+    return { c, s };
+  }).filter(x => x.s >= 8).sort((a, b) => b.s - a.s);
+  return scored.slice(0, 2).map(x => x.c);
+}
+function labelOption(opt, topics) {
+  const cands = [];
+  topics.forEach(c => {
+    c.t.forEach(x => { const m = claimMatch(opt, x[0]); cands.push({ verdict: 'true', claim: x[0], why: '', src: x[1], topic: c.topic, s: m.cont, jac: m.jac }); });
+    c.f.forEach(x => { const m = claimMatch(opt, x[0]); cands.push({ verdict: 'false', claim: x[0], why: x[1], src: x[2], topic: c.topic, s: m.cont, jac: m.jac }); });
+  });
+  // among near-equal containment, the sentence that matches most completely wins
+  cands.sort((a, b) => (Math.abs(b.s - a.s) > 0.1 ? b.s - a.s : b.jac - a.jac));
+  if (!cands.length || cands[0].s < 0.62) return null;
+  // Same words, opposite meaning: "a good solvent" versus "a NON-POLAR solvent". Prefer the claim
+  // whose polarity matches the option; only if none does do we refuse to call it.
+  const sig = polaritySignature(opt);
+  const aligned = cands.filter(c => c.s >= 0.62 && polaritySignature(c.claim) === sig)
+    .sort((a, b) => (Math.abs(b.s - a.s) > 0.1 ? b.s - a.s : b.jac - a.jac));
+  const nearT = cands.find(c => c.verdict === 'true'), nearF = cands.find(c => c.verdict === 'false');
+  if (!aligned.length) return { unsure: true, claim: cands[0].claim, topic: cands[0].topic, nearT, nearF };
+  const best = aligned[0];
+  // A true and a false claim matching about equally means the wording cannot separate them.
+  const rival = aligned.find(c => c.verdict !== best.verdict);
+  if (rival && rival.s > best.s - 0.12 && rival.jac > best.jac - 0.12) return { unsure: true, claim: best.claim, topic: best.topic, nearT, nearF };
+  return best;
+}
+
 function runAssistant() {
   const text = document.getElementById('qa').value.trim();
   const out = document.getElementById('qaout');
@@ -235,6 +313,40 @@ function runAssistant() {
       <div style="font-size:16px;margin:4px 0">Marked answer: <b>${esc(q.o[q.ans])}</b></div>
       ${q.ex ? `<div class="expl" style="margin-top:6px">${esc(q.ex)}</div>` : ''}
       <div class="note warn" style="margin-top:8px">This is the answer recorded on that paper. If your version has different numbers, trust the calculation below instead — and two recorded answers in these papers disagree with the course's own arithmetic (see Exam tips).</div></div>`;
+  }
+
+  // ---- true/false claim table for "which statement about X is true / incorrect" ----
+  const tfAsk = /\b(true|correct|incorrect|false|wrong|not true|applies|holds)\b/i.test(questionBody(text))
+    && /\b(which|what|statement|following)\b/i.test(questionBody(text));
+  const topics = options.length >= 2 ? findClaimTopics(questionBody(text), options) : [];
+  let labelled = [];
+  if (topics.length) {
+    // Verdicts are offered ONLY for genuine true/false questions. On "which is the key idea of X"
+    // the unmarked options are often true statements too, so labelling them would mislead.
+    labelled = tfAsk ? options.map((o, i) => ({ i, text: o, hit: labelOption(o, topics) })) : [];
+    const known = labelled.filter(x => x.hit && !x.hit.unsure);
+    if (known.length) {
+      h += `<div class="card verdict"><div class="lbl">Your options against the course\u2019s own statements</div>
+        <table style="margin-top:6px"><tbody>${labelled.map(r => `<tr>
+          <td style="width:8%"><b>${'abcdefgh'[r.i]})</b></td>
+          <td style="width:52%">${esc(r.text)}</td>
+          <td>${r.hit && r.hit.unsure
+            ? `<span style="color:#d7a93b">too close to call</span><div style="color:var(--fg2);font-size:13px;margin-top:2px">Your wording sits between two statements in the table — compare them yourself:${r.hit.nearT ? `<div><span class="ok">true:</span> ${esc(r.hit.nearT.claim)}</div>` : ''}${r.hit.nearF ? `<div><span class="no">false:</span> ${esc(r.hit.nearF.claim)}</div>` : ''}</div>`
+            : r.hit
+            ? (r.hit.verdict === 'true'
+                ? `<span class="ok">TRUE</span>${r.hit.src ? ` <span class="pill">${esc(r.hit.src)}</span>` : ''}`
+                : `<span class="no">FALSE</span>${r.hit.src ? ` <span class="pill">${esc(r.hit.src)}</span>` : ''}<div style="color:var(--fg2);font-size:13px;margin-top:2px">${esc(r.hit.why)}</div>`)
+            : '<span style="color:var(--fg3)">not in the table — judge it yourself</span>'}</td></tr>`).join('')}</tbody></table>
+        <div class="note warn" style="margin-top:8px">A verdict here means the statement matches one held in the claim table for <b>${topics.map(t => esc(t.topic)).join(' / ')}</b>. Statements marked with a paper id come from that paper\u2019s own options and are settled by its answer key. Everything else comes from the slides and exercises — read the table below and check the wording matches yours.</div></div>`;
+    }
+    h += `<h2>Everything the course says about ${topics.map(t => esc(t.topic)).join(' and ')}</h2>`;
+    topics.forEach(c => {
+      h += `<div class="card"><div class="t"><b>${esc(c.topic)}</b> <span class="pill ${modClass(c.mod)}">${c.mod}</span></div>
+        <div class="grid g2" style="margin-top:8px">
+          <div><div class="lbl ok">TRUE — these are safe to pick</div><ul class="claims">${c.t.map(x => `<li>${esc(x[0])}${x[1] ? ` <span class="pill">${esc(x[1])}</span>` : ''}</li>`).join('')}</ul></div>
+          <div><div class="lbl no">FALSE — and why</div><ul class="claims">${c.f.map(x => `<li>${esc(x[0])}${x[2] ? ` <span class="pill">${esc(x[2])}</span>` : ''}<div style="color:var(--fg2);font-size:13px">${esc(x[1])}</div></li>`).join('')}</ul></div>
+        </div></div>`;
+    });
   }
 
   // ---- support each option with the Q&A corpus (for questions with no calculation) ----
@@ -451,6 +563,26 @@ function renderSlides(anchorN) {
 
 // ---------- Q&A corpus ----------
 let qaFilter = 'all';
+page('claims', 'True / false', () => {
+  let h = `<h1>True / false tables</h1>
+  <p class="lead">For every topic the course could ask "which statement is true (or incorrect) about X", the statements that are
+  <span class="ok">true</span> and the plausible ones that are <span class="no">false</span>, each with the reason it fails.
+  ${CLAIMS.length} topics, ${CLAIMS.reduce((a, c) => a + c.t.length, 0)} true and ${CLAIMS.reduce((a, c) => a + c.f.length, 0)} false statements.
+  A tag such as <span class="pill">F26</span> means that statement is one of that paper's own options, so its truth is settled by the answer key.</p>
+  <div class="toc">${['BIO1','BIO2','BIO3','BIO4','BIO5','BIO6'].map(m => `<a href="#cl-${m}">${m}</a>`).join('')}</div>`;
+  ['BIO1','BIO2','BIO3','BIO4','BIO5','BIO6'].forEach(m => {
+    h += `<h2 id="cl-${m}">${m}</h2>`;
+    CLAIMS.filter(c => c.mod === m).forEach((c, i) => {
+      h += `<div class="card" id="claim-${m}-${i}"><div class="t"><b>${esc(c.topic)}</b></div>
+        <div class="grid g2" style="margin-top:8px">
+          <div><div class="lbl ok">TRUE</div><ul class="claims">${c.t.map(x => `<li>${esc(x[0])}${x[1] ? ` <span class="pill">${esc(x[1])}</span>` : ''}</li>`).join('')}</ul></div>
+          <div><div class="lbl no">FALSE — and why</div><ul class="claims">${c.f.map(x => `<li>${esc(x[0])}${x[2] ? ` <span class="pill">${esc(x[2])}</span>` : ''}<div style="color:var(--fg2);font-size:13px">${esc(x[1])}</div></li>`).join('')}</ul></div>
+        </div></div>`;
+    });
+  });
+  return h;
+});
+
 page('qa', 'Q&A bank', () => {
   const mods = ['all', 'BIO1', 'BIO2', 'BIO3', 'BIO4', 'BIO5', 'BIO6'];
   const list = QA.map((e, i) => ({ e, i })).filter(x => qaFilter === 'all' || x.e.m === qaFilter);
@@ -541,6 +673,10 @@ CONSTANTS.forEach(c => idx('ref', null, c[0] + ' = ' + c[2], c[1] + ' ' + c[3], 
 FACTS.forEach(f => idx('ref', null, f[0], f[1], 'number'));
 AATABLE.forEach(a => idx('ref', null, a[2] + ' (' + a[0] + '/' + a[1] + ')', 'MW ' + a[3] + ' g/mol · ' + a[4] + ' · HP ' + a[5] + ' · ' + a[6] + ' codons', 'amino acid'));
 EXAMTIPS.forEach(t => idx('home', null, 'Exam tactics: ' + t[0], t[1], 'tips'));
+['BIO1','BIO2','BIO3','BIO4','BIO5','BIO6'].forEach(m => CLAIMS.filter(c => c.mod === m).forEach((c, i) =>
+  INDEX.push({ page: 'claims', anchor: 'claim-' + m + '-' + i, title: 'True / false: ' + c.topic,
+    raw: c.t.map(x => x[0]).join(' · ') + ' · FALSE: ' + c.f.map(x => x[0] + ' — ' + x[1]).join(' · ') + ' · ' + c.aliases.join(' '),
+    tag: c.mod })));
 QA.forEach((e, i) => INDEX.push({ page: 'qa', anchor: 'qa-' + i, title: e.q, raw: e.a + (e.x ? ' · ' + e.x : ''), tag: e.m || 'Q&A', qa: e, qi: i, weight: e.src === 'recipe' ? 0.82 : 1 }));
 Object.entries(SLIDES).forEach(([m, ps]) => ps.forEach(p => {
   if (!p.t || p.t.length < 25) return;

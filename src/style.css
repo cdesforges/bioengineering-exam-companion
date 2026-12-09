@@ -160,3 +160,6 @@ a.entlink:hover{color:var(--ok);text-decoration-style:solid}
 .backbar button{font-size:13px}
 
 .card.slide img,.slidecard img{aspect-ratio:900/485;object-fit:contain;background:var(--bg3)}
+ul.claims{margin:6px 0 0;padding-left:18px}
+ul.claims li{margin:0 0 8px;font-size:14px;line-height:1.45}
+.lbl.ok{color:var(--ok)}.lbl.no{color:var(--no)}

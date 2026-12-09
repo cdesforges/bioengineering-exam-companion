@@ -16,11 +16,12 @@ Last measured (all green):
 | suite | result |
 |---|---|
 | `calc.test.js` | 86/86 assertions against the official exercise and exam solutions |
-| `assist.test.js` (128 real past-exam questions) | right calculator #1 in 33/35, in the top 4 in 35/35; 19 numeric options auto-picked, 19 correct, **0 wrong**; declines on the rest instead of guessing |
-| `reword.test.js` | 233/233 — 48 renumbered calculation questions (expected values computed independently in the test), 6 reworded sequence/option questions, 80 paraphrased theory questions |
-| `fuzzy.test.js` | 23/23 — bounded Damerau–Levenshtein verified against a reference implementation on 4000 random pairs; 881/881 mechanically generated misspellings of course terms resolve to the intended word; absent everyday words are never "corrected" |
-| `audit.test.js` | 98/98 — constants, the genetic code and the amino-acid table cross-checked against independent references; 30 randomised property tests of the engine (500 draws each); every calculator swept over perturbed, zero, negative, enormous and junk inputs for crashes and NaN; arithmetic inside the worked examples evaluated; corpus hygiene; search self-retrieval; offline integrity of the built file |
-| `e2e.py` | 279/279 browser checks (every tab, all 33 calculators, search syntax, typo correction, quiz, slides, assistant, past-paper recognition) |
+| `assist.test.js` (128 real past-exam questions) | right calculator #1 in 33/35, in the top 4 in 35/35; 19 numeric options auto-picked, 19 correct, **0 wrong** |
+| `reword.test.js` | 233/233 paraphrased and renumbered questions |
+| `fuzzy.test.js` | 23/23 · 881/881 generated misspellings resolve to the intended word |
+| `claims.test.js` | 13/13 · the true/false table never gives a statement the wrong verdict: 385 self-consistency checks, 1540 paraphrases and 19 real exam options, **0 wrong** |
+| `audit.test.js` | 98/98 data integrity, property tests and robustness sweeps |
+| `e2e.py` | 309/309 browser checks |
 
 ## Layout
     src/calc.js       pure calculation engine (no DOM) — the thing that must be correct

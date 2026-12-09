@@ -13,6 +13,7 @@ const qaIndex = R('src/qa/index.js').replace(/\nif \(typeof module[\s\S]*$/, '\n
 const slides = R('src/slides.js').replace(/\nif \(typeof module[\s\S]*$/, '\n');
 const assist = R('src/assist.js');
 const ref = R('src/ref.js').replace(/\nif \(typeof module[\s\S]*$/, '\n');
+const claims = R('src/claims.js').replace(/\nif \(typeof module[\s\S]*$/, '\n');
 const searchjs = R('src/search.js');
 const ui = R('src/ui.js');
 const css = R('src/style.css');
@@ -44,6 +45,7 @@ ${formulas}
 ${theory}
 ${calcdefs}
 ${ref}
+${claims}
 ${qaParts}
 ${qaIndex}
 const QA = buildQA([['BIO1',QA_BIO1],['BIO2',QA_BIO2],['BIO3',QA_BIO3],['BIO4',QA_BIO4],['BIO5',QA_BIO5],['BIO6',QA_BIO6],['',QA_COMPARE]], GLOSSARY, FACTS, FORMULAS, CONSTANTS, AATABLE, EXAMS, CALCS);
